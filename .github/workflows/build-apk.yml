@@ -7,7 +7,7 @@ on:
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -37,6 +37,66 @@ jobs:
           mkdir -p www
           curl --fail --location --retry 3 --retry-delay 2 https://fishrankpwainstalable.vercel.app/ --output www/index.html
           test -s www/index.html
+          cat > www/update-config.js <<'EOF'
+          window.MY_FISHER_APP_VERSION_CODE = ${process.env.GITHUB_RUN_NUMBER};
+          window.MY_FISHER_APP_VERSION_NAME = "1.0.${process.env.GITHUB_RUN_NUMBER}";
+          EOF
+          cat > /tmp/update-checker.js <<'EOF'
+          (function () {
+            const UPDATE_INFO = "https://raw.githubusercontent.com/julianllaveroleal-coder/MyFisherApp-Android/main/update.json";
+            const APP_VERSION = Number(window.MY_FISHER_APP_VERSION_CODE || 0);
+            const style = document.createElement("style");
+            style.textContent = "#mfa-update-overlay{position:fixed;inset:0;z-index:2147483647;background:#000b;display:none;align-items:center;justify-content:center;padding:22px;font-family:Arial,sans-serif}#mfa-update-card{width:min(420px,100%);box-sizing:border-box;background:#202a33;color:#f5f7f8;border:1px solid #46545e;border-radius:22px;padding:25px;box-shadow:0 18px 60px #0008}#mfa-update-card h2{margin:0 0 10px;font-size:22px}#mfa-update-card p{color:#c3cdd3;line-height:1.5}#mfa-update-card button{width:100%;border:0;border-radius:13px;padding:14px;font-size:16px;font-weight:700;background:#b7ed39;color:#17212b;margin-top:12px}#mfa-update-later{background:#394650!important;color:#fff!important}";
+            document.head.appendChild(style);
+            function showUpdate(info) {
+              if (document.getElementById("mfa-update-overlay")) return;
+              const overlay = document.createElement("div");
+              overlay.id = "mfa-update-overlay";
+              overlay.style.display = "flex";
+              const card = document.createElement("div");
+              card.id = "mfa-update-card";
+              const title = document.createElement("h2");
+              title.textContent = "¡Hay una actualización disponible!";
+              const message = document.createElement("p");
+              message.textContent = info.releaseNotes || ("Ya puedes instalar My Fisher App " + (info.versionName || ""));
+              const update = document.createElement("button");
+              update.textContent = "Actualizar ahora";
+              update.addEventListener("click", function () {
+                const url = info.apkUrl || "https://github.com/julianllaveroleal-coder/MyFisherApp-Android/releases/latest/download/MyFisherApp.apk";
+                window.open(url, "_blank");
+              });
+              const later = document.createElement("button");
+              later.id = "mfa-update-later";
+              later.textContent = "Más tarde";
+              later.addEventListener("click", function () { overlay.remove(); });
+              card.append(title, message, update, later);
+              overlay.appendChild(card);
+              document.body.appendChild(overlay);
+            }
+            async function checkForUpdate() {
+              try {
+                const response = await fetch(UPDATE_INFO + "?t=" + Date.now(), { cache: "no-store" });
+                if (!response.ok) return;
+                const info = await response.json();
+                if (Number(info.versionCode) > APP_VERSION) showUpdate(info);
+              } catch (_) {}
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", checkForUpdate, { once: true });
+            else checkForUpdate();
+            document.addEventListener("visibilitychange", function () { if (!document.hidden) checkForUpdate(); });
+          })();
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("www/index.html")
+          s=p.read_text(encoding="utf-8")
+          injection='<script src="./update-config.js"></script><script>\n'+Path("/tmp/update-checker.js").read_text(encoding="utf-8")+'\n</script>'
+          if "</body>" in s:
+              s=s.replace("</body>", injection+"</body>", 1)
+          else:
+              s += injection
+          p.write_text(s, encoding="utf-8")
+          PY
           cat > www/manifest.webmanifest <<'EOF'
           {"name":"My Fisher App","short_name":"My Fisher","start_url":".","display":"standalone","background_color":"#17212b","theme_color":"#17212b"}
           EOF
@@ -106,10 +166,54 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='es.myfisher.app'"
 
+      - name: Prepare APK for GitHub Release
+        run: cp android/app/build/outputs/apk/release/app-release.apk MyFisherApp.apk
+
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
           name: MyFisherApp-Android-Update
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: MyFisherApp.apk
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish version and APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: My Fisher App 1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            Nueva versión de My Fisher App.
+            Instala MyFisherApp.apk para actualizar manteniendo tus datos.
+          files: MyFisherApp.apk
+
+      - name: Publish update information
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'update.json';
+            const body = JSON.stringify({
+              versionCode: Number(process.env.GITHUB_RUN_NUMBER),
+              versionName: '1.0.' + process.env.GITHUB_RUN_NUMBER,
+              releaseNotes: 'Hay una nueva versión de My Fisher App. Actualiza para disfrutar de las últimas mejoras.',
+              apkUrl: 'https://github.com/julianllaveroleal-coder/MyFisherApp-Android/releases/latest/download/MyFisherApp.apk'
+            }, null, 2) + '\\n';
+            let sha;
+            try {
+              const current = await github.rest.repos.getContent({owner: context.repo.owner, repo: context.repo.repo, path});
+              sha = current.data.sha;
+            } catch (e) {
+              if (e.status !== 404) throw e;
+            }
+            await github.rest.repos.createOrUpdateFileContents({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              message: 'Publish app update metadata',
+              content: Buffer.from(body).toString('base64'),
+              ...(sha ? {sha} : {})
+            });
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
