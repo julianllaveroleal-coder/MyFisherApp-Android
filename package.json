@@ -1,0 +1,17 @@
+{
+  "name": "myfisherapp-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación Android My Fisher App empaquetada con Capacitor.",
+  "scripts": {
+    "android:sync": "cap sync android",
+    "android:debug": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}
