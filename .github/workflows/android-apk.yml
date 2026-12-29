@@ -36,6 +36,25 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Apply original app icon
+        run: |
+          ICON="eZXD7AVSY4EH6GmFlwotEaStSjN8jOunvdRQC73VZ2kFXQYPNE131lnfLreiWBZ_yoRk26EdvNs697iGY9nzAEV7i10WSIEcFkKf7u04hmvH_9dKUyvm6QTbaIQf4VtL3vWco1Q0S7cWICIXcRVu9BZnrpbjpbQA_8JbKCUPgdSjK1-rM5MLqkuIvag2w09t.jpeg"
+          test -s "$ICON"
+          # Keep the uploaded artwork unchanged; only scale it to Android's required icon sizes.
+          find android/app/src/main/res -type d -name 'mipmap-*' | while read dir; do
+            for name in ic_launcher.png ic_launcher_round.png; do
+              if [ -f "$dir/$name" ]; then
+                identify -format '%wx%h' "$dir/$name" | read size
+                magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$dir/$name"
+              fi
+            done
+          done
+          for file in android/app/src/main/res/drawable*/ic_launcher_foreground.png; do
+            [ -f "$file" ] || continue
+            size=$(identify -format '%wx%h' "$file")
+            magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$file"
+          done
+
       - name: Sync Android assets
         run: npx cap sync android
 
