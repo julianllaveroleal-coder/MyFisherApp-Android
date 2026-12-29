@@ -32,19 +32,24 @@
   async function locate(){
     $("wxstatus").textContent="Solicitando permiso de ubicación…";
     try{
-      const geo=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Geolocation;
-      let position;
-      if(geo){
-        const permission=await geo.requestPermissions();
-        if(permission.location!=="granted"&&permission.coarseLocation!=="granted")throw new Error("Permiso de ubicación denegado. Actívalo en los ajustes del móvil.");
-        position=await geo.getCurrentPosition({enableHighAccuracy:false,timeout:15000});
+      const native=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.WeatherLocation;
+      let latitude,longitude;
+      if(native&&typeof native.getCurrentLocation==="function"){
+        const result=await native.getCurrentLocation();
+        latitude=result.latitude;longitude=result.longitude;
+      }else if(navigator.geolocation){
+        const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:300000}));
+        latitude=position.coords.latitude;longitude=position.coords.longitude;
       }else{
-        if(!navigator.geolocation)throw new Error("La ubicación no está disponible en este dispositivo.");
-        position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:15000,maximumAge:600000}));
+        throw new Error("Este dispositivo no permite acceder a la ubicación.");
       }
-      coords=[position.coords.latitude,position.coords.longitude];
-      await load(coords[0],coords[1]);
-    }catch(error){$("wxstatus").textContent=error.message||"No se pudo obtener la ubicación. Comprueba el GPS e inténtalo de nuevo.";}
+      coords=[latitude,longitude];
+      await load(latitude,longitude);
+    }catch(error){
+      const msg=error&&error.message?error.message:"No se pudo obtener la ubicación.";
+      $("wxstatus").textContent=msg;
+      console.warn("Tiempo y actividad: ubicación no disponible",error);
+    }
   }
   $("wxlocate").addEventListener("click",locate);$("wxrefresh").addEventListener("click",()=>coords?load(coords[0],coords[1]).catch(error=>$("wxstatus").textContent=error.message):locate());
   function openWeather(button){
