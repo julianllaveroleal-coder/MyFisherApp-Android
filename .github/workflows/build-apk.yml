@@ -59,9 +59,9 @@ jobs:
               const title = document.createElement("h2");
               title.textContent = "¡Hay una actualización disponible!";
               const message = document.createElement("p");
-              message.textContent = info.releaseNotes || ("Ya puedes instalar My Fisher App " + (info.versionName || ""));
+              message.textContent = "Vas a actualizar a My Fisher App " + (info.versionName || "la última versión") + ". " + (info.releaseNotes || "La última versión incluye todas las mejoras anteriores.");
               const update = document.createElement("button");
-              update.textContent = "Actualizar ahora";
+              update.textContent = "Actualizar a " + (info.versionName || "la última versión");
               update.addEventListener("click", async function () {
                 const url = info.apkUrl || "https://github.com/julianllaveroleal-coder/MyFisherApp-Android/releases/latest/download/MyFisherApp.apk";
                 const nativeUpdater = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApkUpdater;
@@ -157,7 +157,7 @@ jobs:
                       request.setDescription("Descargando la nueva versión…");
                       request.setMimeType("application/vnd.android.package-archive");
                       request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                      request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "MyFisherApp-update.apk");
+                      request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "MyFisherApp-update-" + System.currentTimeMillis() + ".apk");
                       request.setAllowedOverMetered(true);
                       request.setAllowedOverRoaming(true);
                       long id = manager.enqueue(request);
