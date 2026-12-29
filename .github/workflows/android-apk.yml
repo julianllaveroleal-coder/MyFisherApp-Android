@@ -48,18 +48,18 @@ jobs:
             for name in ic_launcher.png ic_launcher_round.png; do
               if [ -f "$dir/$name" ]; then
                 size=$(identify -format '%wx%h' "$dir/$name")
-                magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$dir/$name"
+                magick "$ICON" -resize "${size}" -gravity center -background none -extent "$size" "$dir/$name"
               fi
             done
           done
           for file in android/app/src/main/res/drawable*/ic_launcher_foreground.png; do
             [ -f "$file" ] || continue
             size=$(identify -format '%wx%h' "$file")
-            magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$file"
+            magick "$ICON" -resize "${size}" -gravity center -background none -extent "$size" "$file"
           done
           # Create a separate foreground resource for Android adaptive launchers.
           mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26
-          magick "$ICON" -resize '66%x66%' -gravity center -background none -extent 432x432 android/app/src/main/res/drawable-nodpi/ic_launcher_original.png
+          magick "$ICON" -resize '46%x46%' -gravity center -background none -extent 432x432 android/app/src/main/res/drawable-nodpi/ic_launcher_original.png
           for file in android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml; do
             [ -f "$file" ] || [ "$(basename "$file")" = "ic_launcher.xml" ] || continue
             cat > "$file" <<'EOF'
