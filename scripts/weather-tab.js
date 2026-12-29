@@ -10,6 +10,22 @@
   const $=id=>document.getElementById(id);let coords=null;
   function weather(code){if(code===0)return ["Despejado","☀️"];if(code===1||code===2)return ["Parcialmente nuboso","🌤️"];if(code===3)return ["Nublado","☁️"];if(code===45||code===48)return ["Niebla","🌫️"];if(code>=51&&code<=82)return ["Lluvia","🌧️"];if(code>=95)return ["Tormenta","⛈️"];return ["Variable","🌤️"];}
   function compass(deg){return ["N","NE","E","SE","S","SO","O","NO"][Math.round((deg||0)/45)%8];}
+  // Amanecer y anochecer aproximados, recalculados para cada fecha y ubicación.
+  function solarTimes(date,lat,lon){
+    const start=new Date(date.getFullYear(),0,0),day=Math.floor((date-start)/86400000),g=2*Math.PI/365*(day-1);
+    const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+    const dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+    const lr=lat*Math.PI/180,ch=Math.cos(90.833*Math.PI/180)/(Math.cos(lr)*Math.cos(dec))-Math.tan(lr)*Math.tan(dec);
+    if(ch>=1)return {rise:Infinity,set:-Infinity}; if(ch<=-1)return {rise:-Infinity,set:Infinity};
+    const ha=Math.acos(ch)*180/Math.PI*4,noon=720-4*lon-eq-date.getTimezoneOffset()*-1;
+    return {rise:noon-ha,set:noon+ha};
+  }
+  function hourlyIcon(code,date,lat,lon){
+    const [,dayIcon]=weather(Number(code)||0),solar=solarTimes(date,lat,lon),m=date.getHours()*60+date.getMinutes(),night=m<solar.rise||m>=solar.set;
+    if(night&&Number(code)===0)return "🌙";
+    if(night&&(Number(code)===1||Number(code)===2))return "☁️🌙";
+    return dayIcon;
+  }
   function seasonalActivity(species,temp,wind,pressure,date){
     const month=date.getMonth()+1;
     const seasons={blackbass:[3,4,5,6,9,10],lucio:[2,3,4,10,11,12],lucioperca:[3,4,5,9,10,11],carpa:[4,5,6,7,8,9],barbo:[4,5,6,7,9,10],siluro:[5,6,7,8,9],trucha:[3,4,5,6,9,10]};
@@ -81,17 +97,19 @@
     $("wxstatus").textContent="Actualizado · "+provider+" · "+currentTime.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
     $("wxtemp").textContent=Math.round(current.temperature_2m)+"°C";$("wxcondition").textContent=description;$("wxicon").textContent=icon;
     $("wxmaxmin").textContent=Math.round(maxTemp)+"° / "+Math.round(minTemp)+"°";
-    $("wxwind").textContent=Math.round(Number(current.wind_speed_10m||0))+" km/h";$("wxdir").textContent=compass(current.wind_direction_10m);
+    const winds=data.hourly.wind_speed_10m||[],cw=Number(current.wind_speed_10m),fallback=winds.find(v=>Number.isFinite(Number(v))&&Number(v)>=0);
+    const windValue=Number.isFinite(cw)&&cw>=0?cw:(fallback!==undefined?Number(fallback):null);
+    $("wxwind").textContent=windValue===null?"Sin datos":Math.round(windValue)+" km/h";$("wxdir").textContent=Number.isFinite(Number(current.wind_direction_10m))?compass(Number(current.wind_direction_10m)):"Dirección no disponible";
     $("wxpressure").textContent=Math.round(Number(current.surface_pressure||1013))+" hPa";
     const rainNow=Number(current.precipitation||0),rainChance=Number(probabilities[hourIndex]??0);
     $("wxrain").textContent=rainChance+" % · "+rainNow.toFixed(1)+" mm";
-    const selected=$("wxspecies").value,points=seasonalActivity(selected,Number(current.temperature_2m),Number(current.wind_speed_10m||0),Number(current.surface_pressure||1013),currentTime),level=points>=72?"Alta":points>=48?"Moderada":"Baja";
+    const selected=$("wxspecies").value,points=seasonalActivity(selected,Number(current.temperature_2m),windValue===null?8:windValue,Number(current.surface_pressure||1013),currentTime),level=points>=72?"Alta":points>=48?"Moderada":"Baja";
     $("wxscore").textContent=points;$("wxgauge").style.setProperty("--score",points+"%");$("wxlevel").textContent=level;
     const names={blackbass:"Black bass",lucio:"Lucio",lucioperca:"Lucioperca",carpa:"Carpa",barbo:"Barbo",siluro:"Siluro",trucha:"Trucha"};
     $("wxtext").textContent=names[selected]+": estimación orientativa según época del año, temperatura, viento y presión. "+(level==="Alta"?"Época y condiciones relativamente favorables.":level==="Moderada"?"Actividad intermedia; ajusta horario y profundidad.":"Época o condiciones menos favorables.");
     $("wxalerttext").textContent=level==="Alta"?"Para "+names[selected]+", época y condiciones favorables según la estimación.":level==="Moderada"?"Para "+names[selected]+", condiciones intermedias. Revisa la previsión por horas.":"Para "+names[selected]+", época o condiciones menos favorables. Comprueba más tarde.";
     const upcoming=times.map((time,i)=>({time,temp:temperatures[i],prob:probabilities[i]??0,mm:amounts[i]??0,code:codes[i]??0})).filter(x=>new Date(x.time)>=currentTime).slice(0,6);
-    $("wxhours").innerHTML=upcoming.map(x=>{const [label,emoji]=weather(x.code);return '<div class="wxhour"><b>'+new Date(x.time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(Number(x.temp))+'°C</b><small class="wxmuted" style="display:block">'+(Number(x.mm)>=0.1?'Lluvia '+Number(x.mm).toFixed(1)+' mm':Math.round(Number(x.prob))+'% prob.')+'</small></div>';}).join("")||'<div class="wxhour">Sin datos horarios</div>';
+    $("wxhours").innerHTML=upcoming.map(x=>{const date=new Date(x.time),emoji=hourlyIcon(x.code,date,lat,lon);return '<div class="wxhour"><b>'+date.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(Number(x.temp))+'°C</b><small class="wxmuted" style="display:block">'+(Number(x.mm)>=0.1?'Lluvia '+Number(x.mm).toFixed(1)+' mm':Math.round(Number(x.prob))+'% prob.')+'</small></div>';}).join("")||'<div class="wxhour">Sin datos horarios</div>';
     $("wxplace").textContent="Previsión para tu ubicación";
   }
   async function locate(){
