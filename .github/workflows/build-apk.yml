@@ -1,0 +1,75 @@
+name: Build My Fisher App APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'README.md'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Prepare app web files
+        run: |
+          mkdir -p www
+          curl -fL 'https://fishrankpwainstalable.vercel.app/' -o www/index.html
+          cat > www/manifest.webmanifest <<'EOF'
+          {"name":"My Fisher App","short_name":"My Fisher","start_url":".","display":"standalone","background_color":"#17212b","theme_color":"#17212b"}
+          EOF
+      - name: Install Capacitor and create Android project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+      - name: Apply My Fisher App launcher icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/myfisher_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#17212B" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M13,51 C25,28 43,19 62,22 C74,24 85,31 95,40 L84,39 C73,31 62,29 51,32 C37,35 26,44 19,57 L13,51 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M18,58 C33,43 52,39 69,42 C79,44 87,49 96,56 C86,55 79,54 71,55 C56,56 44,65 34,78 C32,67 27,61 18,58 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M84,40 L99,32 L96,48 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M42,40 L37,29 L54,35 Z"/>
+              <path android:fillColor="#17212B" android:pathData="M77,43a3,3 0,1 0,6 0a3,3 0,1 0,-6 0"/>
+              <path android:fillColor="#00D3D0" android:pathData="M8,79 C28,91 47,88 66,76 C80,67 90,66 101,71 C87,70 78,76 66,85 C45,100 23,96 8,79 Z"/>
+              <path android:fillColor="#B6F51A" android:pathData="M62,73 C75,59 88,55 101,60 C86,59 76,64 62,73 Z"/>
+          </vector>
+          EOF
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@drawable/myfisher_launcher"/>
+          </adaptive-icon>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
+          <resources><color name="ic_launcher_background">#17212B</color></resources>
+          EOF
+          sed -i 's#android:icon="@mipmap/ic_launcher"#android:icon="@mipmap/ic_launcher"#' android/app/src/main/AndroidManifest.xml
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyFisherApp-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
