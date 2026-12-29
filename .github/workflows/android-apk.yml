@@ -39,6 +39,35 @@ jobs:
       - name: Sync Android assets
         run: npx cap sync android
 
+      - name: Apply approved My Fisher launcher icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
+          cat > android/app/src/main/res/drawable/myfisher_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#090A0D" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFF"
+                  android:strokeWidth="4.2" android:strokeLineCap="round"
+                  android:strokeLineJoin="round"
+                  android:pathData="M17,54 C32,34 51,27 69,40 C76,45 82,51 88,54 C82,57 76,63 69,68 C51,81 32,74 17,54 Z"/>
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFF"
+                  android:strokeWidth="4.2" android:strokeLineCap="round"
+                  android:pathData="M69,40 L91,25 M69,40 L91,59"/>
+              <path android:fillColor="#B6F51A" android:pathData="M34,49a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0"/>
+          </vector>
+          EOF
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@drawable/myfisher_launcher"/>
+          </adaptive-icon>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
+          <resources><color name="ic_launcher_background">#090A0D</color></resources>
+          EOF
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
