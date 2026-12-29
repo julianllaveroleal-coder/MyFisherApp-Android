@@ -42,14 +42,15 @@ jobs:
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#17212B" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#FFFFFF" android:pathData="M13,51 C25,28 43,19 62,22 C74,24 85,31 95,40 L84,39 C73,31 62,29 51,32 C37,35 26,44 19,57 L13,51 Z"/>
-              <path android:fillColor="#FFFFFF" android:pathData="M18,58 C33,43 52,39 69,42 C79,44 87,49 96,56 C86,55 79,54 71,55 C56,56 44,65 34,78 C32,67 27,61 18,58 Z"/>
-              <path android:fillColor="#FFFFFF" android:pathData="M84,40 L99,32 L96,48 Z"/>
-              <path android:fillColor="#FFFFFF" android:pathData="M42,40 L37,29 L54,35 Z"/>
-              <path android:fillColor="#17212B" android:pathData="M77,43a3,3 0,1 0,6 0a3,3 0,1 0,-6 0"/>
-              <path android:fillColor="#00D3D0" android:pathData="M8,79 C28,91 47,88 66,76 C80,67 90,66 101,71 C87,70 78,76 66,85 C45,100 23,96 8,79 Z"/>
-              <path android:fillColor="#B6F51A" android:pathData="M62,73 C75,59 88,55 101,60 C86,59 76,64 62,73 Z"/>
+              <path android:fillColor="#090A0D" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFF"
+                  android:strokeWidth="4.2" android:strokeLineCap="round"
+                  android:strokeLineJoin="round"
+                  android:pathData="M17,54 C32,34 51,27 69,40 C76,45 82,51 88,54 C82,57 76,63 69,68 C51,81 32,74 17,54 Z"/>
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFF"
+                  android:strokeWidth="4.2" android:strokeLineCap="round"
+                  android:pathData="M69,40 L91,25 M69,40 L91,59"/>
+              <path android:fillColor="#B6F51A" android:pathData="M34,49a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0"/>
           </vector>
           EOF
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26
