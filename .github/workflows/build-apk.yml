@@ -654,6 +654,9 @@ jobs:
               }
 
               private void resolveLocation(PluginCall call, Location location) {
+                  getContext().getSharedPreferences("fishrank_weather", Context.MODE_PRIVATE).edit()
+                      .putLong("latitude", Double.doubleToRawLongBits(location.getLatitude()))
+                      .putLong("longitude", Double.doubleToRawLongBits(location.getLongitude())).apply();
                   JSObject result = new JSObject();
                   result.put("latitude", location.getLatitude());
                   result.put("longitude", location.getLongitude());
