@@ -788,6 +788,181 @@ jobs:
           s = s[:release_pos] + s[release_pos:].replace('release {', 'release {\n            signingConfig signingConfigs.release', 1)
           open(path, 'w', encoding='utf-8').write(s)
           PY
+      - name: Ensure location permission and weekly best fishing day notification
+        run: |
+          mkdir -p android/app/src/main/java/es/myfisher/app
+          cat > android/app/src/main/java/es/myfisher/app/WeeklyFishingForecastReceiver.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.AlarmManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.location.Location;
+          import android.location.LocationManager;
+          import android.os.Build;
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.net.URLEncoder;
+          import java.time.LocalDate;
+          import java.time.ZoneId;
+          import java.time.ZonedDateTime;
+          import java.time.temporal.TemporalAdjusters;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class WeeklyFishingForecastReceiver extends BroadcastReceiver {
+              private static final String CHANNEL = "weekly_fishing_forecast";
+              private static final int REQUEST = 7319;
+              private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+
+              public static void schedule(Context context) {
+                  createChannel(context);
+                  java.util.Calendar next = java.util.Calendar.getInstance();
+                  next.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
+                  next.set(java.util.Calendar.HOUR_OF_DAY, 9);
+                  next.set(java.util.Calendar.MINUTE, 0);
+                  next.set(java.util.Calendar.SECOND, 0);
+                  next.set(java.util.Calendar.MILLISECOND, 0);
+                  if (next.getTimeInMillis() <= System.currentTimeMillis()) next.add(java.util.Calendar.DAY_OF_YEAR, 7);
+                  Intent intent = new Intent(context, WeeklyFishingForecastReceiver.class);
+                  PendingIntent pending = PendingIntent.getBroadcast(context, REQUEST, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  if (alarms != null) alarms.setInexactRepeating(AlarmManager.RTC_WAKEUP,
+                      next.getTimeInMillis(), AlarmManager.INTERVAL_DAY * 7, pending);
+              }
+
+              private static void createChannel(Context context) {
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationChannel channel = new NotificationChannel(CHANNEL,
+                          "Mejor día para pescar", NotificationManager.IMPORTANCE_DEFAULT);
+                      channel.setDescription("Aviso semanal con el mejor día de pesca según el tiempo de tu zona.");
+                      NotificationManager manager = context.getSystemService(NotificationManager.class);
+                      if (manager != null) manager.createNotificationChannel(channel);
+                  }
+              }
+
+              @Override public void onReceive(Context context, Intent intent) {
+                  final PendingResult pending = goAsync();
+                  final Context app = context.getApplicationContext();
+                  EXECUTOR.execute(() -> {
+                      try { calculateAndNotify(app); }
+                      catch (Exception error) { notifyUser(app, "No hemos podido consultar la previsión de esta semana. Abre Tiempo y actividad para actualizar tu ubicación."); }
+                      finally { pending.finish(); }
+                  });
+              }
+
+              private static void calculateAndNotify(Context context) throws Exception {
+                  SharedPreferences prefs = context.getSharedPreferences("fishrank_weather", Context.MODE_PRIVATE);
+                  double lat = Double.longBitsToDouble(prefs.getLong("latitude", Double.doubleToLongBits(Double.NaN)));
+                  double lon = Double.longBitsToDouble(prefs.getLong("longitude", Double.doubleToLongBits(Double.NaN)));
+                  if (Double.isNaN(lat) || Double.isNaN(lon)) {
+                      LocationManager manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+                      try {
+                          Location loc = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                          if (loc == null) loc = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                          if (loc != null) { lat = loc.getLatitude(); lon = loc.getLongitude(); }
+                      } catch (SecurityException ignored) {}
+                  }
+                  if (Double.isNaN(lat) || Double.isNaN(lon)) {
+                      notifyUser(context, "Abre Tiempo y actividad y permite el acceso a tu ubicación para calcular el mejor día de pesca de tu zona.");
+                      return;
+                  }
+                  String endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
+                      + "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&forecast_days=7&timezone=auto";
+                  HttpURLConnection connection = (HttpURLConnection) new URL(endpoint).openConnection();
+                  connection.setConnectTimeout(12000);
+                  connection.setReadTimeout(12000);
+                  connection.setRequestProperty("Cache-Control", "no-cache");
+                  StringBuilder body = new StringBuilder();
+                  try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                      String line; while ((line = reader.readLine()) != null) body.append(line);
+                  } finally { connection.disconnect(); }
+                  JSONObject daily = new JSONObject(body.toString()).getJSONObject("daily");
+                  JSONArray dates = daily.getJSONArray("time");
+                  JSONArray max = daily.getJSONArray("temperature_2m_max");
+                  JSONArray min = daily.getJSONArray("temperature_2m_min");
+                  JSONArray rainProb = daily.getJSONArray("precipitation_probability_max");
+                  JSONArray rain = daily.getJSONArray("precipitation_sum");
+                  JSONArray wind = daily.getJSONArray("wind_speed_10m_max");
+                  int best = -1; double bestScore = -1;
+                  for (int i = 0; i < dates.length(); i++) {
+                      double high = max.optDouble(i, 20), low = min.optDouble(i, 12);
+                      double p = rainProb.optDouble(i, 0), mm = rain.optDouble(i, 0), w = wind.optDouble(i, 10);
+                      double thermal = Math.max(0, 100 - Math.abs((high + low) / 2.0 - 20) * 5);
+                      double dry = Math.max(0, 100 - Math.max(p, Math.min(100, mm * 18)) * 0.75);
+                      double breeze = Math.max(0, 100 - Math.max(0, w - 8) * 4);
+                      double score = thermal * 0.25 + dry * 0.45 + breeze * 0.30;
+                      if (score > bestScore) { bestScore = score; best = i; }
+                  }
+                  if (best < 0) throw new Exception("No hay días disponibles");
+                  LocalDate date = LocalDate.parse(dates.getString(best));
+                  String day = date.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, new java.util.Locale("es", "ES"));
+                  String message = "Según la previsión de tu zona, el mejor día de esta semana parece ser el " + day
+                      + ". Lluvia: " + rainProb.optInt(best, 0) + "% · Viento: " + Math.round(wind.optDouble(best, 0))
+                      + " km/h. Es una estimación meteorológica, no garantiza actividad ni picadas.";
+                  notifyUser(context, message);
+              }
+
+              private static void notifyUser(Context context, String message) {
+                  createChannel(context);
+                  Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                      ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
+                  builder.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("My Fisher App · Tu semana de pesca")
+                      .setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message)).setAutoCancel(true);
+                  Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                  if (launch != null) builder.setContentIntent(PendingIntent.getActivity(context, 7320, launch,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                  NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (manager != null) manager.notify(7319, builder.build());
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/WeeklyFishingBootReceiver.java <<'JAVA'
+          package es.myfisher.app;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          public class WeeklyFishingBootReceiver extends BroadcastReceiver {
+              @Override public void onReceive(Context context, Intent intent) {
+                  WeeklyFishingForecastReceiver.schedule(context);
+              }
+          }
+          JAVA
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("android/app/src/main")
+          main=root/"java/es/myfisher/app/MainActivity.java"
+          s=main.read_text(encoding="utf-8")
+          if "registerPlugin(WeatherLocationPlugin.class);" not in s:
+              s=s.replace("registerPlugin(ApkUpdaterPlugin.class);", "registerPlugin(ApkUpdaterPlugin.class);\n        registerPlugin(WeatherLocationPlugin.class);\n        registerPlugin(PushRegistrationPlugin.class);")
+          if "WeeklyFishingForecastReceiver.schedule(this);" not in s:
+              s=s.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        WeeklyFishingForecastReceiver.schedule(this);")
+          main.write_text(s,encoding="utf-8")
+          manifest=root/"AndroidManifest.xml"
+          s=manifest.read_text(encoding="utf-8")
+          if 'android.permission.ACCESS_COARSE_LOCATION' not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application',1)
+          if 'android.permission.ACCESS_FINE_LOCATION' not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application',1)
+          if 'android.permission.POST_NOTIFICATIONS' not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',1)
+          if "WeeklyFishingForecastReceiver" not in s:
+              s=s.replace("</application>", '<receiver android:name=".WeeklyFishingForecastReceiver" android:enabled="true" android:exported="false" />\n    <receiver android:name=".WeeklyFishingBootReceiver" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>\n    </application>')
+          if 'android.permission.RECEIVE_BOOT_COMPLETED' not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <application',1)
+          manifest.write_text(s,encoding="utf-8")
+          PY
       - name: Build signed release APK
         working-directory: android
         env:
