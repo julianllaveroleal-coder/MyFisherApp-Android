@@ -44,7 +44,7 @@ jobs:
           find android/app/src/main/res -type d -name 'mipmap-*' | while read dir; do
             for name in ic_launcher.png ic_launcher_round.png; do
               if [ -f "$dir/$name" ]; then
-                identify -format '%wx%h' "$dir/$name" | read size
+                size=$(identify -format '%wx%h' "$dir/$name")
                 magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$dir/$name"
               fi
             done
