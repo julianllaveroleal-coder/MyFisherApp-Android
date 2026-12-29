@@ -26,7 +26,12 @@
   async function load(lat,lon){
     $("wxstatus").textContent="Consultando previsión…";
     const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,precipitation,rain,showers,weather_code,wind_speed_10m,surface_pressure&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&forecast_days=2&timezone=auto";
-    const response=await fetch(url,{cache:"no-store",headers:{"Cache-Control":"no-cache"}});if(!response.ok)throw new Error("No se pudo obtener la previsión meteorológica.");
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),18000);
+    let response;
+    try{response=await fetch(url,{cache:"no-store",signal:controller.signal,headers:{"Cache-Control":"no-cache"}});}
+    catch(error){if(error&&error.name==="AbortError")throw new Error("La consulta meteorológica ha tardado demasiado.");throw new Error("No hay conexión con el servicio meteorológico (Open-Meteo).");}
+    finally{clearTimeout(timeout);}
+    if(!response.ok)throw new Error("El servicio meteorológico respondió con el error "+response.status+".");
     const data=await response.json(),current=data.current,[description,icon]=weather(current.weather_code);
     $("wxstatus").textContent="Actualizado · "+new Date(current.time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
     $("wxtemp").textContent=Math.round(current.temperature_2m)+"°C";$("wxcondition").textContent=description;$("wxicon").textContent=icon;
@@ -49,23 +54,41 @@
   async function locate(){
     $("wxstatus").textContent="Solicitando permiso de ubicación…";
     try{
-      const native=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.WeatherLocation;
-      let latitude,longitude;
-      if(native&&typeof native.getCurrentLocation==="function"){
-        const result=await native.getCurrentLocation();
-        latitude=result.latitude;longitude=result.longitude;
-      }else if(navigator.geolocation){
-        const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:300000}));
-        latitude=position.coords.latitude;longitude=position.coords.longitude;
-      }else{
-        throw new Error("Este dispositivo no permite acceder a la ubicación.");
+      const plugins=window.Capacitor&&window.Capacitor.Plugins;
+      let latitude,longitude,locationError=null,obtained=false;
+      if(plugins&&plugins.Geolocation){
+        try{
+          const permission=await plugins.Geolocation.requestPermissions();
+          const state=permission&& (permission.location||permission.coarseLocation);
+          if(state==="denied") throw new Error("Permiso de ubicación denegado. Actívalo en Ajustes de Android > Aplicaciones > My Fisher App > Permisos.");
+          const position=await plugins.Geolocation.getCurrentPosition({enableHighAccuracy:true,timeout:25000,maximumAge:300000});
+          latitude=position.coords.latitude;longitude=position.coords.longitude;obtained=true;
+        }catch(error){locationError=error;}
+      }
+      if(!obtained&&plugins&&plugins.WeatherLocation&&typeof plugins.WeatherLocation.getCurrentLocation==="function"){
+        try{
+          const result=await plugins.WeatherLocation.getCurrentLocation();
+          latitude=result.latitude;longitude=result.longitude;obtained=true;
+        }catch(error){locationError=error;}
+      }
+      if(!obtained&&navigator.geolocation){
+        try{
+          const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:25000,maximumAge:300000}));
+          latitude=position.coords.latitude;longitude=position.coords.longitude;obtained=true;
+        }catch(error){locationError=error;}
+      }
+      if(!obtained){
+        const detail=locationError&&locationError.message?locationError.message:"Android no ha facilitado la ubicación.";
+        throw new Error("No se pudo obtener tu ubicación. Comprueba que el GPS esté activado y concede el permiso a My Fisher App. Detalle: "+detail);
       }
       coords=[latitude,longitude];
-      await load(latitude,longitude);
+      $("wxstatus").textContent="Ubicación obtenida. Conectando con el servicio meteorológico…";
+      try{await load(latitude,longitude);}
+      catch(error){throw new Error("La ubicación funciona, pero no se pudo conectar con la previsión meteorológica. Comprueba internet e inténtalo de nuevo. Detalle: "+(error&&error.message?error.message:"Error de conexión"));}
     }catch(error){
       const msg=error&&error.message?error.message:"No se pudo obtener la ubicación.";
       $("wxstatus").textContent=msg;
-      console.warn("Tiempo y actividad: ubicación no disponible",error);
+      console.warn("Tiempo y actividad: error de ubicación o conexión",error);
     }
   }
   $("wxlocate").addEventListener("click",locate);
