@@ -373,6 +373,230 @@ jobs:
               }
           }
           JAVA
+      - name: Add automatic app-update notifications
+        run: |
+          mkdir -p android/app/src/main/java/es/myfisher/app
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/build.gradle")
+          s=p.read_text(encoding="utf-8")
+          if "androidx.work:work-runtime" not in s:
+              s += "\ndependencies { implementation 'androidx.work:work-runtime:2.10.1' }\n"
+          p.write_text(s,encoding="utf-8")
+          PY
+          cat > android/app/src/main/java/es/myfisher/app/AppUpdateWorker.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageInfo;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import androidx.annotation.NonNull;
+          import androidx.work.Worker;
+          import androidx.work.WorkerParameters;
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import org.json.JSONObject;
+
+          public class AppUpdateWorker extends Worker {
+              private static final String CHANNEL = "app_updates";
+              private static final String UPDATE_JSON = "https://raw.githubusercontent.com/julianllaveroleal-coder/MyFisherApp-Android/main/update.json";
+              public AppUpdateWorker(@NonNull Context context, @NonNull WorkerParameters params) { super(context, params); }
+
+              @NonNull @Override public Result doWork() {
+                  HttpURLConnection connection = null;
+                  try {
+                      connection = (HttpURLConnection)new URL(UPDATE_JSON + "?t=" + System.currentTimeMillis()).openConnection();
+                      connection.setConnectTimeout(12000);
+                      connection.setReadTimeout(12000);
+                      connection.setRequestProperty("Cache-Control", "no-cache");
+                      StringBuilder body = new StringBuilder();
+                      try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                          String line; while ((line = reader.readLine()) != null) body.append(line);
+                      }
+                      JSONObject info = new JSONObject(body.toString());
+                      int remote = info.optInt("versionCode", 0);
+                      PackageInfo installed = getApplicationContext().getPackageManager().getPackageInfo(getApplicationContext().getPackageName(), 0);
+                      int local = Build.VERSION.SDK_INT >= 28 ? (int)installed.getLongVersionCode() : installed.versionCode;
+                      if (remote <= local) return Result.success();
+                      SharedPreferences prefs = getApplicationContext().getSharedPreferences("app_update_notifications", Context.MODE_PRIVATE);
+                      if (prefs.getInt("notified_version", 0) >= remote) return Result.success();
+                      String versionName = info.optString("versionName", "nueva versión");
+                      String apkUrl = info.optString("apkUrl", "https://github.com/julianllaveroleal-coder/MyFisherApp-Android/releases/latest/download/MyFisherApp.apk");
+                      showUpdateNotification(versionName, apkUrl, remote);
+                      prefs.edit().putInt("notified_version", remote).apply();
+                      return Result.success();
+                  } catch (Exception error) {
+                      return Result.retry();
+                  } finally { if (connection != null) connection.disconnect(); }
+              }
+
+              private void showUpdateNotification(String version, String apkUrl, int versionCode) {
+                  Context context = getApplicationContext();
+                  NotificationManager manager = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationChannel channel = new NotificationChannel(CHANNEL, "Actualizaciones de My Fisher App", NotificationManager.IMPORTANCE_HIGH);
+                      channel.setDescription("Avisos cuando hay una nueva versión de la aplicación.");
+                      manager.createNotificationChannel(channel);
+                  }
+                  Intent action = new Intent(context, AppUpdateDownloadReceiver.class);
+                  action.setAction("es.myfisher.app.DOWNLOAD_UPDATE");
+                  action.putExtra("apk_url", apkUrl);
+                  action.putExtra("version_name", version);
+                  action.putExtra("version_code", versionCode);
+                  PendingIntent pending = PendingIntent.getBroadcast(context, versionCode, action,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                      ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
+                  builder.setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentTitle("My Fisher App · Actualización disponible")
+                      .setContentText("Ya puedes actualizar a la versión " + version + ". Pulsa para descargarla.")
+                      .setStyle(new Notification.BigTextStyle().bigText("Ya está disponible My Fisher App " + version + ". Pulsa esta notificación para descargar la nueva versión."))
+                      .setContentIntent(pending).setAutoCancel(true).setPriority(Notification.PRIORITY_HIGH);
+                  manager.notify(8400, builder.build());
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/AppUpdateDownloadReceiver.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.DownloadManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+
+          public class AppUpdateDownloadReceiver extends BroadcastReceiver {
+              private static final String CHANNEL = "app_updates";
+              @Override public void onReceive(Context context, Intent intent) {
+                  String url = intent.getStringExtra("apk_url");
+                  String version = intent.getStringExtra("version_name");
+                  if (url == null || !url.startsWith("https://")) return;
+                  DownloadManager manager = (DownloadManager)context.getSystemService(Context.DOWNLOAD_SERVICE);
+                  DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                  request.setTitle("My Fisher App " + (version == null ? "" : version));
+                  request.setDescription("Descargando la actualización…");
+                  request.setMimeType("application/vnd.android.package-archive");
+                  request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                  request.setDestinationInExternalFilesDir(context, android.os.Environment.DIRECTORY_DOWNLOADS, "MyFisherApp-update.apk");
+                  long id = manager.enqueue(request);
+                  context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE).edit().putLong("download_id", id).putString("version_name", version).apply();
+                  context.registerReceiver(new DownloadCompleteReceiver(), new android.content.IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                      Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_NOT_EXPORTED : 0);
+              }
+
+              public static class DownloadCompleteReceiver extends BroadcastReceiver {
+                  @Override public void onReceive(Context context, Intent intent) {
+                      long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                      long expected = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE).getLong("download_id", -2);
+                      if (id != expected) return;
+                      DownloadManager manager = (DownloadManager)context.getSystemService(Context.DOWNLOAD_SERVICE);
+                      Uri uri = manager.getUriForDownloadedFile(id);
+                      if (uri == null) return;
+                      String version = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE).getString("version_name", "");
+                      Intent install = new Intent(context, AppUpdateInstallActivity.class);
+                      install.setData(uri);
+                      install.putExtra("version_name", version);
+                      PendingIntent pending = PendingIntent.getActivity(context, 8401, install,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Actualizaciones de My Fisher App", NotificationManager.IMPORTANCE_HIGH));
+                      Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
+                      b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Actualización descargada")
+                          .setContentText("Pulsa para instalar My Fisher App " + version).setContentIntent(pending)
+                          .setAutoCancel(true).setPriority(Notification.PRIORITY_HIGH);
+                      nm.notify(8401, b.build());
+                  }
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/AppUpdateInstallActivity.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+
+          public class AppUpdateInstallActivity extends Activity {
+              @Override protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  continueInstall();
+              }
+              @Override protected void onResume() {
+                  super.onResume();
+                  if (getIntent() != null && getIntent().getData() != null) continueInstall();
+              }
+              private void continueInstall() {
+                  Uri apk = getIntent() == null ? null : getIntent().getData();
+                  if (apk == null) { finish(); return; }
+                  if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                      Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                      startActivity(settings);
+                      return;
+                  }
+                  Intent install = new Intent(Intent.ACTION_VIEW);
+                  install.setDataAndType(apk, "application/vnd.android.package-archive");
+                  install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                  startActivity(install);
+                  finish();
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/AppUpdateBootReceiver.java <<'JAVA'
+          package es.myfisher.app;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import androidx.work.Constraints;
+          import androidx.work.ExistingPeriodicWorkPolicy;
+          import androidx.work.NetworkType;
+          import androidx.work.PeriodicWorkRequest;
+          import androidx.work.WorkManager;
+          import java.util.concurrent.TimeUnit;
+          public class AppUpdateBootReceiver extends BroadcastReceiver {
+              @Override public void onReceive(Context context, Intent intent) { schedule(context); }
+              public static void schedule(Context context) {
+                  Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+                  PeriodicWorkRequest work = new PeriodicWorkRequest.Builder(AppUpdateWorker.class, 15, TimeUnit.MINUTES)
+                      .setConstraints(constraints).build();
+                  WorkManager.getInstance(context).enqueueUniquePeriodicWork("my_fisher_app_update_check",
+                      ExistingPeriodicWorkPolicy.KEEP, work);
+              }
+          }
+          JAVA
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("android/app/src/main")
+          main=root/"java/es/myfisher/app/MainActivity.java"
+          s=main.read_text(encoding="utf-8")
+          if "AppUpdateBootReceiver.schedule(this);" not in s:
+              s=s.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        AppUpdateBootReceiver.schedule(this);")
+          main.write_text(s,encoding="utf-8")
+          manifest=root/"AndroidManifest.xml"
+          s=manifest.read_text(encoding="utf-8")
+          if "AppUpdateInstallActivity" not in s:
+              s=s.replace("</application>", '<activity android:name=".AppUpdateInstallActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />\n    <receiver android:name=".AppUpdateBootReceiver" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>\n    <receiver android:name=".AppUpdateDownloadReceiver" android:enabled="true" android:exported="false" />\n    </application>')
+          if "android.permission.RECEIVE_BOOT_COMPLETED" not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <application', 1)
+          manifest.write_text(s,encoding="utf-8")
+          PY
+
       - name: Add recurring Android fishing notifications
         run: |
           mkdir -p android/app/src/main/java/es/myfisher/app
