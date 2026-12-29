@@ -1,59 +1,67 @@
-name: Build My Fisher App APK
+name: Build signed My Fisher App update
+
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build-apk.yml'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - 'README.md'
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
       - name: Prepare app web files
         run: |
           mkdir -p www
-          curl -fL 'https://fishrankpwainstalable.vercel.app/' -o www/index.html
+          curl --fail --location --retry 3 --retry-delay 2 https://fishrankpwainstalable.vercel.app/ --output www/index.html
+          test -s www/index.html
           cat > www/manifest.webmanifest <<'EOF'
           {"name":"My Fisher App","short_name":"My Fisher","start_url":".","display":"standalone","background_color":"#17212b","theme_color":"#17212b"}
           EOF
+
       - name: Install Capacitor and create Android project
         run: |
           npm install
           npx cap add android
-      - name: Install ImageMagick
-        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
       - name: Apply original app icon
         run: |
           ICON="eZXD7AVSY4EH6GmFlwotEaStSjN8jOunvdRQC73VZ2kFXQYPNE131lnfLreiWBZ_yoRk26EdvNs697iGY9nzAEV7i10WSIEcFkKf7u04hmvH_9dKUyvm6QTbaIQf4VtL3vWco1Q0S7cWICIXcRVu9BZnrpbjpbQA_8JbKCUPgdSjK1-rM5MLqkuIvag2w09t.jpeg"
           test -s "$ICON"
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
           find android/app/src/main/res -type d -name 'mipmap-*' | while read dir; do
             for name in ic_launcher.png ic_launcher_round.png; do
               if [ -f "$dir/$name" ]; then
                 size=$(identify -format '%wx%h' "$dir/$name")
-                magick "$ICON" -resize "${size}" -gravity center -background none -extent "$size" "$dir/$name"
+                magick "$ICON" -resize "$size" -gravity center -background none -extent "$size" "$dir/$name"
               fi
             done
           done
           for file in android/app/src/main/res/drawable*/ic_launcher_foreground.png; do
             [ -f "$file" ] || continue
             size=$(identify -format '%wx%h' "$file")
-            magick "$ICON" -resize "${size}" -gravity center -background none -extent "$size" "$file"
+            magick "$ICON" -resize "$size" -gravity center -background none -extent "$size" "$file"
           done
-          # Create a separate foreground resource for Android adaptive launchers.
           mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26
           magick "$ICON" -resize '42%x42%' -gravity center -background none -extent 432x432 -roll +0+10 android/app/src/main/res/drawable-nodpi/ic_launcher_original.png
           for file in android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml; do
@@ -66,15 +74,66 @@ jobs:
           </adaptive-icon>
           EOF
           done
+
       - name: Sync Android assets
         run: npx cap sync android
-      - name: Build debug APK
+
+      - name: Configure permanent Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          cd android
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/myfisher-upload.jks"
+          python3 - <<'PY'
+          import os, re
+          path = "android/app/build.gradle"
+          s = open(path, encoding="utf-8").read()
+          s = re.sub(r'versionCode\\s+\\d+', 'versionCode ' + os.environ['BUILD_NUMBER'], s, count=1)
+          s = re.sub(r'versionName\\s+"[^"]+"', 'versionName "1.0.' + os.environ['BUILD_NUMBER'] + '"', s, count=1)
+          signing = '''
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("KEYSTORE_FILE"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          '''
+          s = s.replace('android {', 'android {' + signing, 1)
+          marker = 'buildTypes {'
+          if marker not in s:
+              raise SystemExit("No se encontró buildTypes en build.gradle")
+          s = s.replace(marker, marker + '\\n        release {\\n            signingConfig signingConfigs.release\\n        }', 1)
+          open(path, 'w', encoding='utf-8').write(s)
+          PY
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/myfisher-upload.jks
+
+      - name: Build signed release APK
+        working-directory: android
+        run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+          ./gradlew assembleRelease
+
+      - name: Verify APK signature and package
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='es.myfisher.app'"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
         with:
-          name: MyFisherApp-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: MyFisherApp-Android-Update
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 90
