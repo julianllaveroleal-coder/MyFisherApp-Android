@@ -199,24 +199,23 @@ jobs:
           if "com.google.gms.google-services" not in rs:
               if "buildscript {" in rs and "dependencies {" in rs:
                   pos=rs.index("dependencies {", rs.index("buildscript {"))+len("dependencies {")
-                  rs=rs[:pos]+"\\n        classpath 'com.google.gms:google-services:4.6.0'"+rs[pos:]
+                  rs=rs[:pos]+"\n        classpath 'com.google.gms:google-services:4.6.0'"+rs[pos:]
               else:
-                  rs += "\\nplugins { id 'com.google.gms.google-services' version '4.6.0' apply false }\\n"
+                  rs += "\nplugins { id 'com.google.gms.google-services' version '4.6.0' apply false }\n"
               root.write_text(rs)
           app=Path("android/app/build.gradle")
           a=app.read_text()
           if "com.google.gms.google-services" not in a:
               if "apply plugin: 'com.android.application'" in a:
-                  a=a.replace("apply plugin: 'com.android.application'", "apply plugin: 'com.android.application'\\napply plugin: 'com.google.gms.google-services'",1)
+                  a=a.replace("apply plugin: 'com.android.application'", "apply plugin: 'com.android.application'\napply plugin: 'com.google.gms.google-services'",1)
               elif "plugins {" in a:
-                  a=a.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services'",1)
+                  a=a.replace("plugins {", "plugins {\n    id 'com.google.gms.google-services'",1)
               else:
-                  a += "\\napply plugin: 'com.google.gms.google-services'\\n"
+                  a += "\napply plugin: 'com.google.gms.google-services'\n"
           if "firebase-messaging" not in a:
-              a += "\\ndependencies {\\n    implementation platform('com.google.firebase:firebase-bom:35.3.0')\\n    implementation 'com.google.firebase:firebase-messaging'\\n}\\n"
+              a += "\ndependencies {\n    implementation platform('com.google.firebase:firebase-bom:35.3.0')\n    implementation 'com.google.firebase:firebase-messaging'\n}\n"
           app.write_text(a)
           PY
-          rm -f android/app/google-services.json
 
       - name: Add native Android APK downloader
         run: |
@@ -480,7 +479,7 @@ jobs:
           p=Path("android/app/src/main/java/es/myfisher/app/MainActivity.java")
           s=p.read_text()
           if "PushRegistrationPlugin.class" not in s:
-              s=s.replace("registerPlugin(ApkUpdaterPlugin.class);", "registerPlugin(ApkUpdaterPlugin.class);\\n        registerPlugin(PushRegistrationPlugin.class);")
+              s=s.replace("registerPlugin(ApkUpdaterPlugin.class);", "registerPlugin(ApkUpdaterPlugin.class);\n        registerPlugin(PushRegistrationPlugin.class);")
           p.write_text(s)
           m=Path("android/app/src/main/AndroidManifest.xml")
           s=m.read_text()
