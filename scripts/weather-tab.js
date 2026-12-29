@@ -27,13 +27,51 @@
     $("wxstatus").textContent="Consultando previsión…";
     const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,precipitation,rain,showers,weather_code,wind_speed_10m,surface_pressure&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&forecast_days=2&timezone=auto";
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),18000);
-    let response;
-    try{response=await fetch(url,{cache:"no-store",signal:controller.signal,headers:{"Cache-Control":"no-cache"}});}
-    catch(error){if(error&&error.name==="AbortError")throw new Error("La consulta meteorológica ha tardado demasiado.");throw new Error("No hay conexión con el servicio meteorológico (Open-Meteo).");}
-    finally{clearTimeout(timeout);}
-    if(!response.ok)throw new Error("El servicio meteorológico respondió con el error "+response.status+".");
-    const data=await response.json(),current=data.current,[description,icon]=weather(current.weather_code);
-    $("wxstatus").textContent="Actualizado · "+new Date(current.time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+    let data=null,provider="Open-Meteo",primaryError=null;
+    try{
+      const response=await fetch(url,{cache:"no-store",signal:controller.signal,headers:{"Cache-Control":"no-cache"}});
+      if(!response.ok)throw new Error("HTTP "+response.status);
+      data=await response.json();
+      if(!data.current||!data.hourly||!data.daily)throw new Error("Respuesta incompleta");
+    }catch(error){
+      primaryError=error;
+      provider="MET Norway";
+      try{
+        const fallbackUrl="https://api.met.no/weatherapi/locationforecast/2.0/compact?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon);
+        const fallbackResponse=await fetch(fallbackUrl,{cache:"no-store",signal:controller.signal});
+        if(!fallbackResponse.ok)throw new Error("HTTP "+fallbackResponse.status);
+        const raw=await fallbackResponse.json(),series=raw.properties&&raw.properties.timeseries;
+        if(!Array.isArray(series)||!series.length)throw new Error("Respuesta sin previsión");
+        const now=series[0],details=now.data.instant.details,next=now.data.next_1_hours||now.data.next_6_hours||{};
+        const localOffset=now.time.slice(19)||"Z";
+        const hourly=series.slice(0,48).map(item=>{
+          const d=item.data.instant.details,period=item.data.next_1_hours||item.data.next_6_hours||{};
+          return {time:item.time.slice(0,19),temperature_2m:d.air_temperature,precipitation_probability:period.details&&period.details.probability_of_precipitation||0,precipitation:period.details&&period.details.precipitation_amount||0,weather_code:0,wind_speed_10m:d.wind_speed_10m,surface_pressure:d.air_pressure_at_sea_level};
+        });
+        const dayKey=now.time.slice(0,10),dayRows=series.filter(item=>item.time.slice(0,10)===dayKey);
+        const temps=dayRows.map(item=>item.data.instant.details.air_temperature);
+        data={current:{time:now.time.slice(0,19),temperature_2m:details.air_temperature,weather_code:0,surface_pressure:details.air_pressure_at_sea_level,wind_speed_10m:details.wind_speed_10m,wind_direction_10m:details.wind_from_direction,precipitation:next.details&&next.details.precipitation_amount||0},hourly,daily:{temperature_2m_max:[Math.max(...temps)],temperature_2m_min:[Math.min(...temps)]}};
+      }catch(fallbackError){
+        provider="wttr.in";
+        try{
+          const wttr=await fetch("https://wttr.in/"+encodeURIComponent(lat+","+lon)+"?format=j1",{cache:"no-store",signal:controller.signal});
+          if(!wttr.ok)throw new Error("HTTP "+wttr.status);
+          const raw=await wttr.json(),c=raw.current_condition&&raw.current_condition[0],day=raw.weather&&raw.weather[0];
+          if(!c||!day||!Array.isArray(day.hourly))throw new Error("Respuesta incompleta");
+          const hours=[];
+          (raw.weather||[]).slice(0,2).forEach(d=>(d.hourly||[]).forEach(h=>{
+            const hh=String(Math.floor(Number(h.time||0)/100)).padStart(2,"0");
+            hours.push({time:d.date+"T"+hh+":00:00",temperature_2m:Number(h.tempC),precipitation_probability:Number(h.chanceofrain||0),precipitation:Number(h.precipMM||0),weather_code:Number(h.weatherCode||0),wind_speed_10m:Number(h.windspeedKmph||0),surface_pressure:Number(h.pressure||c.pressure)});
+          }));
+          const currentTime=new Date(),currentHour=currentTime.getHours(),nearest=hours.reduce((best,item)=>Math.abs(new Date(item.time).getHours()-currentHour)<Math.abs(new Date(best.time).getHours()-currentHour)?item:best,hours[0]);
+          data={current:{time:currentTime.toISOString(),temperature_2m:Number(c.temp_C),weather_code:Number(c.weatherCode||0),surface_pressure:Number(c.pressure),wind_speed_10m:Number(c.windspeedKmph),wind_direction_10m:Number(c.winddirDegree),precipitation:Number(c.precipMM||0)},hourly:hours,daily:{temperature_2m_max:[Number(day.maxtempC)],temperature_2m_min:[Number(day.mintempC)]}};
+        }catch(lastError){
+          throw new Error("No se pudo conectar con los servicios meteorológicos. Open-Meteo: "+(primaryError&&primaryError.message||"fallo")+"; MET Norway: "+(fallbackError&&fallbackError.message||"fallo")+"; wttr.in: "+(lastError&&lastError.message||"fallo"));
+        }
+      }
+    }finally{clearTimeout(timeout);}
+    const current=data.current,[description,icon]=weather(current.weather_code);
+    $("wxstatus").textContent="Actualizado · "+provider+" · "+new Date(current.time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
     $("wxtemp").textContent=Math.round(current.temperature_2m)+"°C";$("wxcondition").textContent=description;$("wxicon").textContent=icon;
     $("wxmaxmin").textContent=Math.round(data.daily.temperature_2m_max[0])+"° / "+Math.round(data.daily.temperature_2m_min[0])+"°";
     $("wxwind").textContent=Math.round(current.wind_speed_10m)+" km/h";$("wxdir").textContent=compass(current.wind_direction_10m);
@@ -84,7 +122,7 @@
       coords=[latitude,longitude];
       $("wxstatus").textContent="Ubicación obtenida. Conectando con el servicio meteorológico…";
       try{await load(latitude,longitude);}
-      catch(error){throw new Error("La ubicación funciona, pero no se pudo conectar con la previsión meteorológica. Comprueba internet e inténtalo de nuevo. Detalle: "+(error&&error.message?error.message:"Error de conexión"));}
+      catch(error){throw new Error("La ubicación funciona, pero no se pudo conectar con los servicios meteorológicos. Comprueba internet e inténtalo de nuevo. Detalle: "+(error&&error.message?error.message:"Error de conexión"));}
     }catch(error){
       const msg=error&&error.message?error.message:"No se pudo obtener la ubicación.";
       $("wxstatus").textContent=msg;
