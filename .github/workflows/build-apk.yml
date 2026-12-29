@@ -1,5 +1,6 @@
 name: Build signed My Fisher App update
 # Rebuild with the verified original fish image asset
+# Firebase messaging remains compatible with minSdk 23
 
 on:
   workflow_dispatch:
