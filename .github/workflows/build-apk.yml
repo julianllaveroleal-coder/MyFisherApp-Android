@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: my-fisher-app-android-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -602,7 +606,7 @@ jobs:
           m=Path("android/app/src/main/AndroidManifest.xml")
           s=m.read_text()
           if "android.permission.POST_NOTIFICATIONS" not in s:
-              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <application', 1)
+              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
           service='''        <service android:name=".MyFirebaseMessagingService" android:exported="false">
                       <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
                   </service>
@@ -752,7 +756,7 @@ jobs:
           if "android.permission.ACCESS_FINE_LOCATION" not in s:
               permissions.append('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />')
           if permissions:
-              s=s.replace("<application", "\\n".join(permissions)+"\\n    <application", 1)
+              s=s.replace("<application", "\n".join(permissions)+"\n    <application", 1)
               manifest.write_text(s)
           PY
 
@@ -1028,7 +1032,7 @@ jobs:
           manifest=root/"AndroidManifest.xml"
           s=manifest.read_text(encoding="utf-8")
           if 'android.permission.REQUEST_INSTALL_PACKAGES' not in s:
-              s=s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n    <application', 1)
+              s=s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application', 1)
           if 'android.permission.ACCESS_COARSE_LOCATION' not in s:
               s=s.replace("<application", '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application',1)
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
