@@ -112,7 +112,9 @@ jobs:
           marker = 'buildTypes {'
           if marker not in s:
               raise SystemExit("No se encontró buildTypes en build.gradle")
-          s = s.replace(marker, marker + '\n        release {\n            signingConfig signingConfigs.release\n        }', 1)
+          start = s.index(marker) + len(marker)
+          release_pos = s.index('release {', start)
+          s = s[:release_pos] + s[release_pos:].replace('release {', 'release {\\n            signingConfig signingConfigs.release', 1)
           open(path, 'w', encoding='utf-8').write(s)
           PY
       - name: Build signed release APK
