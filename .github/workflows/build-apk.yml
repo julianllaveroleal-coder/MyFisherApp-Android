@@ -34,7 +34,25 @@ jobs:
         run: |
           npm install
           npx cap add android
-          npx cap sync android
+      - name: Apply original app icon
+        run: |
+          ICON="${icon}"
+          test -s "$ICON"
+          find android/app/src/main/res -type d -name 'mipmap-*' | while read dir; do
+            for name in ic_launcher.png ic_launcher_round.png; do
+              if [ -f "$dir/$name" ]; then
+                size=$(identify -format '%wx%h' "$dir/$name")
+                magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$dir/$name"
+              fi
+            done
+          done
+          for file in android/app/src/main/res/drawable*/ic_launcher_foreground.png; do
+            [ -f "$file" ] || continue
+            size=$(identify -format '%wx%h' "$file")
+            magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$file"
+          done
+      - name: Sync Android assets
+        run: npx cap sync android
       - name: Build debug APK
         run: |
           cd android
