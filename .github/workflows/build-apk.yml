@@ -306,7 +306,7 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "android.permission.POST_NOTIFICATIONS" not in s:
               s=s.replace("<manifest ", '<manifest xmlns:android="http://schemas.android.com/apk/res/android" ', 1) if 'xmlns:android=' not in s else s
-              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\\n    <application', 1)
+              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\\n    <application', 1)
           receiver='''        <receiver android:name=".FishingReminderReceiver" android:enabled="true" android:exported="false" />
                   <receiver android:name=".FishingReminderBootReceiver" android:enabled="true" android:exported="true">
                       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
