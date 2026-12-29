@@ -175,6 +175,18 @@ jobs:
           {"name":"My Fisher App","short_name":"My Fisher","start_url":".","display":"standalone","background_color":"#17212b","theme_color":"#17212b"}
           EOF
 
+      - name: Include Tiempo y actividad screen
+        run: |
+          cp scripts/weather-tab.js www/weather-tab.js
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("www/index.html")
+          s=p.read_text(encoding="utf-8")
+          if "weather-tab.js" not in s:
+              s=s.replace("</body>", '<script src="./weather-tab.js"></script></body>', 1)
+              p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Install Capacitor and create Android project
         run: |
           npm install
