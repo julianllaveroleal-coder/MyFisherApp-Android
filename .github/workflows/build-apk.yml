@@ -126,6 +126,10 @@ jobs:
                 if (!plugin || typeof plugin.getToken !== "function") return;
                 const session = await getSession();
                 if (!session) return;
+                if (typeof plugin.requestNotificationPermission === "function") {
+                  const permission = await plugin.requestNotificationPermission();
+                  if (!permission || !permission.granted) return;
+                }
                 const result = await plugin.getToken();
                 const token = result && result.token;
                 if (!token || token === registeredToken) return;
@@ -213,7 +217,7 @@ jobs:
               else:
                   a += "\napply plugin: 'com.google.gms.google-services'\n"
           if "firebase-messaging" not in a:
-              a += "\ndependencies {\n    implementation platform('com.google.firebase:firebase-bom:35.3.0')\n    implementation 'com.google.firebase:firebase-messaging'\n}\n"
+              a += "\ndependencies {\n    implementation platform('com.google.firebase:firebase-bom:34.15.0')\n    implementation 'com.google.firebase:firebase-messaging'\n}\n"
           app.write_text(a)
           PY
 
@@ -419,11 +423,36 @@ jobs:
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
+          import android.Manifest;
+          import android.os.Build;
+          import com.getcapacitor.PermissionState;
           import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
           import com.google.firebase.messaging.FirebaseMessaging;
 
-          @CapacitorPlugin(name = "PushRegistration")
+          @CapacitorPlugin(name = "PushRegistration", permissions = {
+              @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+          })
           public class PushRegistrationPlugin extends Plugin {
+              @PluginMethod
+              public void requestNotificationPermission(PluginCall call) {
+                  if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
+                      JSObject result = new JSObject();
+                      result.put("granted", true);
+                      call.resolve(result);
+                      return;
+                  }
+                  requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+              }
+
+              @PermissionCallback
+              private void notificationPermissionCallback(PluginCall call) {
+                  JSObject result = new JSObject();
+                  result.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+                  call.resolve(result);
+              }
+
               @PluginMethod
               public void getToken(PluginCall call) {
                   FirebaseMessaging.getInstance().getToken()
@@ -483,6 +512,8 @@ jobs:
           p.write_text(s)
           m=Path("android/app/src/main/AndroidManifest.xml")
           s=m.read_text()
+          if "android.permission.POST_NOTIFICATIONS" not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <application', 1)
           service='''        <service android:name=".MyFirebaseMessagingService" android:exported="false">
                       <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
                   </service>
