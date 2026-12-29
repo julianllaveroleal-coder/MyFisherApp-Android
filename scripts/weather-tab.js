@@ -44,13 +44,13 @@
         if(!Array.isArray(series)||!series.length)throw new Error("Respuesta sin previsión");
         const now=series[0],details=now.data.instant.details,next=now.data.next_1_hours||now.data.next_6_hours||{};
         const localOffset=now.time.slice(19)||"Z";
-        const hourly=series.slice(0,48).map(item=>{
-          const d=item.data.instant.details,period=item.data.next_1_hours||item.data.next_6_hours||{};
-          return {time:item.time.slice(0,19),temperature_2m:d.air_temperature,precipitation_probability:period.details&&period.details.probability_of_precipitation||0,precipitation:period.details&&period.details.precipitation_amount||0,weather_code:0,wind_speed_10m:d.wind_speed_10m,surface_pressure:d.air_pressure_at_sea_level};
+        const rows=series.slice(0,48).map(item=>{
+          const d=item.data.instant.details,p=item.data.next_1_hours||item.data.next_6_hours||item.data.next_12_hours||{},symbol=p.summary&&p.summary.symbol_code||"";
+          const code=/thunder/.test(symbol)?95:/snow/.test(symbol)?71:/rain|sleet/.test(symbol)?61:/fog/.test(symbol)?45:/cloud/.test(symbol)?3:0;
+          return {time:item.time.slice(0,19),temp:Number(d.air_temperature),prob:Number(p.details&&p.details.probability_of_precipitation||0),mm:Number(p.details&&p.details.precipitation_amount||0),code,wind:Number(d.wind_speed_10m)*3.6,pressure:Number(d.air_pressure_at_sea_level)};
         });
-        const dayKey=now.time.slice(0,10),dayRows=series.filter(item=>item.time.slice(0,10)===dayKey);
-        const temps=dayRows.map(item=>item.data.instant.details.air_temperature);
-        data={current:{time:now.time.slice(0,19),temperature_2m:details.air_temperature,weather_code:0,surface_pressure:details.air_pressure_at_sea_level,wind_speed_10m:details.wind_speed_10m,wind_direction_10m:details.wind_from_direction,precipitation:next.details&&next.details.precipitation_amount||0},hourly,daily:{temperature_2m_max:[Math.max(...temps)],temperature_2m_min:[Math.min(...temps)]}};
+        const dayRows=series.filter(item=>item.time.slice(0,10)===now.time.slice(0,10)),temps=dayRows.map(item=>Number(item.data.instant.details.air_temperature));
+        data={current:{time:now.time.slice(0,19),temperature_2m:Number(details.air_temperature),weather_code:0,surface_pressure:Number(details.air_pressure_at_sea_level),wind_speed_10m:Number(details.wind_speed_10m)*3.6,wind_direction_10m:Number(details.wind_from_direction),precipitation:Number(next.details&&next.details.precipitation_amount||0)},hourly:{time:rows.map(x=>x.time),temperature_2m:rows.map(x=>x.temp),precipitation_probability:rows.map(x=>x.prob),precipitation:rows.map(x=>x.mm),weather_code:rows.map(x=>x.code),wind_speed_10m:rows.map(x=>x.wind),surface_pressure:rows.map(x=>x.pressure)},daily:{temperature_2m_max:[Math.max(...temps)],temperature_2m_min:[Math.min(...temps)]}};
       }catch(fallbackError){
         provider="wttr.in";
         try{
@@ -64,29 +64,34 @@
             hours.push({time:d.date+"T"+hh+":00:00",temperature_2m:Number(h.tempC),precipitation_probability:Number(h.chanceofrain||0),precipitation:Number(h.precipMM||0),weather_code:Number(h.weatherCode||0),wind_speed_10m:Number(h.windspeedKmph||0),surface_pressure:Number(h.pressure||c.pressure)});
           }));
           const currentTime=new Date(),currentHour=currentTime.getHours(),nearest=hours.reduce((best,item)=>Math.abs(new Date(item.time).getHours()-currentHour)<Math.abs(new Date(best.time).getHours()-currentHour)?item:best,hours[0]);
-          data={current:{time:currentTime.toISOString(),temperature_2m:Number(c.temp_C),weather_code:Number(c.weatherCode||0),surface_pressure:Number(c.pressure),wind_speed_10m:Number(c.windspeedKmph),wind_direction_10m:Number(c.winddirDegree),precipitation:Number(c.precipMM||0)},hourly:hours,daily:{temperature_2m_max:[Number(day.maxtempC)],temperature_2m_min:[Number(day.mintempC)]}};
+          const ordered=hours.sort((x,y)=>new Date(x.time)-new Date(y.time));
+          data={current:{time:currentTime.toISOString(),temperature_2m:Number(c.temp_C),weather_code:Number(c.weatherCode||0),surface_pressure:Number(c.pressure),wind_speed_10m:Number(c.windspeedKmph),wind_direction_10m:Number(c.winddirDegree),precipitation:Number(c.precipMM||0)},hourly:{time:ordered.map(x=>x.time),temperature_2m:ordered.map(x=>x.temperature_2m),precipitation_probability:ordered.map(x=>x.precipitation_probability),precipitation:ordered.map(x=>x.precipitation),weather_code:ordered.map(x=>x.weather_code),wind_speed_10m:ordered.map(x=>x.wind_speed_10m),surface_pressure:ordered.map(x=>x.surface_pressure)},daily:{temperature_2m_max:[Number(day.maxtempC)],temperature_2m_min:[Number(day.mintempC)]}};
         }catch(lastError){
           throw new Error("No se pudo conectar con los servicios meteorológicos. Open-Meteo: "+(primaryError&&primaryError.message||"fallo")+"; MET Norway: "+(fallbackError&&fallbackError.message||"fallo")+"; wttr.in: "+(lastError&&lastError.message||"fallo"));
         }
       }
     }finally{clearTimeout(timeout);}
-    const current=data.current,[description,icon]=weather(current.weather_code);
-    $("wxstatus").textContent="Actualizado · "+provider+" · "+new Date(current.time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+    const current=data.current;
+    const times=data.hourly.time||[],temperatures=data.hourly.temperature_2m||[],probabilities=data.hourly.precipitation_probability||[],amounts=data.hourly.precipitation||[],codes=data.hourly.weather_code||[];
+    const currentTime=new Date(current.time||Date.now());
+    let hourIndex=times.findIndex(t=>new Date(t).getHours()===currentTime.getHours()&&new Date(t).toDateString()===currentTime.toDateString());
+    if(hourIndex<0)hourIndex=0;
+    const [description,icon]=weather(current.weather_code);
+    const maxTemp=Number(data.daily.temperature_2m_max?.[0]??current.temperature_2m),minTemp=Number(data.daily.temperature_2m_min?.[0]??current.temperature_2m);
+    $("wxstatus").textContent="Actualizado · "+provider+" · "+currentTime.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
     $("wxtemp").textContent=Math.round(current.temperature_2m)+"°C";$("wxcondition").textContent=description;$("wxicon").textContent=icon;
-    $("wxmaxmin").textContent=Math.round(data.daily.temperature_2m_max[0])+"° / "+Math.round(data.daily.temperature_2m_min[0])+"°";
-    $("wxwind").textContent=Math.round(current.wind_speed_10m)+" km/h";$("wxdir").textContent=compass(current.wind_direction_10m);
-    $("wxpressure").textContent=Math.round(current.surface_pressure)+" hPa";
-    const hourIndex=Math.max(0,data.hourly.time.findIndex(time=>time.slice(0,13)===current.time.slice(0,13)));
-    const rainNow=Number(current.precipitation||0),rainChance=Number(data.hourly.precipitation_probability[hourIndex]??0);
+    $("wxmaxmin").textContent=Math.round(maxTemp)+"° / "+Math.round(minTemp)+"°";
+    $("wxwind").textContent=Math.round(Number(current.wind_speed_10m||0))+" km/h";$("wxdir").textContent=compass(current.wind_direction_10m);
+    $("wxpressure").textContent=Math.round(Number(current.surface_pressure||1013))+" hPa";
+    const rainNow=Number(current.precipitation||0),rainChance=Number(probabilities[hourIndex]??0);
     $("wxrain").textContent=rainChance+" % · "+rainNow.toFixed(1)+" mm";
-    const selected=$("wxspecies").value,points=seasonalActivity(selected,current.temperature_2m,current.wind_speed_10m,current.surface_pressure,new Date(current.time)),level=points>=72?"Alta":points>=48?"Moderada":"Baja";
+    const selected=$("wxspecies").value,points=seasonalActivity(selected,Number(current.temperature_2m),Number(current.wind_speed_10m||0),Number(current.surface_pressure||1013),currentTime),level=points>=72?"Alta":points>=48?"Moderada":"Baja";
     $("wxscore").textContent=points;$("wxgauge").style.setProperty("--score",points+"%");$("wxlevel").textContent=level;
     const names={blackbass:"Black bass",lucio:"Lucio",lucioperca:"Lucioperca",carpa:"Carpa",barbo:"Barbo",siluro:"Siluro",trucha:"Trucha"};
     $("wxtext").textContent=names[selected]+": estimación orientativa según época del año, temperatura, viento y presión. "+(level==="Alta"?"Época y condiciones relativamente favorables.":level==="Moderada"?"Actividad intermedia; ajusta horario y profundidad.":"Época o condiciones menos favorables.");
-    const nextRain=data.hourly.precipitation_probability[hourIndex]??0;
     $("wxalerttext").textContent=level==="Alta"?"Para "+names[selected]+", época y condiciones favorables según la estimación.":level==="Moderada"?"Para "+names[selected]+", condiciones intermedias. Revisa la previsión por horas.":"Para "+names[selected]+", época o condiciones menos favorables. Comprueba más tarde.";
-    let start=hourIndex;
-    $("wxhours").innerHTML=data.hourly.time.slice(start,start+6).map((time,index)=>{const n=start+index,[label,emoji]=weather(data.hourly.weather_code[n]),mm=Number(data.hourly.precipitation[n]||0),prob=Number(data.hourly.precipitation_probability[n]??0),actualRain=mm>=0.1;return '<div class="wxhour"><b>'+new Date(time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(data.hourly.temperature_2m[n])+'°C</b><small class="wxmuted" style="display:block">'+(actualRain?'Lluvia '+mm.toFixed(1)+' mm':prob+'% prob. · 0 mm')+'</small></div>';}).join("");
+    const upcoming=times.map((time,i)=>({time,temp:temperatures[i],prob:probabilities[i]??0,mm:amounts[i]??0,code:codes[i]??0})).filter(x=>new Date(x.time)>=currentTime).slice(0,6);
+    $("wxhours").innerHTML=upcoming.map(x=>{const [label,emoji]=weather(x.code);return '<div class="wxhour"><b>'+new Date(x.time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(Number(x.temp))+'°C</b><small class="wxmuted" style="display:block">'+(Number(x.mm)>=0.1?'Lluvia '+Number(x.mm).toFixed(1)+' mm':Math.round(Number(x.prob))+'% prob.')+'</small></div>';}).join("")||'<div class="wxhour">Sin datos horarios</div>';
     $("wxplace").textContent="Previsión para tu ubicación";
   }
   async function locate(){
