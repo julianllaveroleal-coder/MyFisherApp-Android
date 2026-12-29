@@ -49,6 +49,8 @@ jobs:
           (function () {
             const UPDATE_INFO = "https://raw.githubusercontent.com/julianllaveroleal-coder/MyFisherApp-Android/main/update.json";
             const APP_VERSION = Number(window.MY_FISHER_APP_VERSION_CODE || 0);
+            let checking = false;
+            let lastShownVersion = 0;
             const style = document.createElement("style");
             style.textContent = "#mfa-update-overlay{position:fixed;inset:0;z-index:2147483647;background:#000b;display:none;align-items:center;justify-content:center;padding:22px;font-family:Arial,sans-serif}#mfa-update-card{width:min(420px,100%);box-sizing:border-box;background:#202a33;color:#f5f7f8;border:1px solid #46545e;border-radius:22px;padding:25px;box-shadow:0 18px 60px #0008}#mfa-update-card h2{margin:0 0 10px;font-size:22px}#mfa-update-card p{color:#c3cdd3;line-height:1.5}#mfa-update-card button{width:100%;border:0;border-radius:13px;padding:14px;font-size:16px;font-weight:700;background:#b7ed39;color:#17212b;margin-top:12px}#mfa-update-later{background:#394650!important;color:#fff!important}";
             document.head.appendChild(style);
@@ -93,16 +95,40 @@ jobs:
               document.body.appendChild(overlay);
             }
             async function checkForUpdate() {
+              if (checking || document.hidden) return;
+              checking = true;
               try {
-                const response = await fetch(UPDATE_INFO + "?t=" + Date.now(), { cache: "no-store" });
-                if (!response.ok) return;
+                const response = await fetch(UPDATE_INFO + "?t=" + Date.now(), {
+                  cache: "no-store",
+                  headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
+                });
+                if (!response.ok) throw new Error("HTTP " + response.status);
                 const info = await response.json();
-                if (Number(info.versionCode) > APP_VERSION) showUpdate(info);
-              } catch (_) {}
+                const remoteVersion = Number(info.versionCode || 0);
+                if (remoteVersion > APP_VERSION && remoteVersion !== lastShownVersion) {
+                  lastShownVersion = remoteVersion;
+                  showUpdate(info);
+                }
+              } catch (error) {
+                console.warn("No se pudo comprobar si hay actualizaciones:", error);
+              } finally {
+                checking = false;
+              }
             }
-            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", checkForUpdate, { once: true });
-            else checkForUpdate();
-            document.addEventListener("visibilitychange", function () { if (!document.hidden) checkForUpdate(); });
+            function startUpdateChecks() {
+              checkForUpdate();
+              setInterval(checkForUpdate, 30000);
+              document.addEventListener("visibilitychange", function () {
+                if (!document.hidden) checkForUpdate();
+              });
+              window.addEventListener("focus", checkForUpdate);
+              window.addEventListener("online", checkForUpdate);
+            }
+            if (document.readyState === "loading") {
+              document.addEventListener("DOMContentLoaded", function () { setTimeout(startUpdateChecks, 1500); }, { once: true });
+            } else {
+              setTimeout(startUpdateChecks, 1500);
+            }
           })();
           EOF
 
