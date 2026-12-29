@@ -6,7 +6,7 @@
   if(!content){console.error("My Fisher App: no se encontró .content");return;}
   if(side) side.insertAdjacentHTML("beforeend",'<button data-page="weather"><span class="ico">☀</span>Tiempo y actividad</button>');
   if(mobile) mobile.insertAdjacentHTML("beforeend",'<button data-page="weather"><span>☀</span>Tiempo</button>');
-  content.insertAdjacentHTML("beforeend",'<section class="page" id="weatherPage"><div class="eyebrow">Condiciones para tu próxima jornada</div><h1 class="heading">Tiempo y actividad</h1><p class="sub" id="wxplace">Consulta la meteorología de tu zona.</p><button class="wxbtn" id="wxlocate">⌖ Usar mi ubicación</button><button class="wxbtn alt" id="wxrefresh">↻ Actualizar información</button><p class="wxmuted" id="wxstatus">Pulsa usar mi ubicación para cargar la previsión.</p><div class="wxhero"><div><div class="wxmuted">Previsión actual</div><div class="wxtemp" id="wxtemp">--°C</div><b id="wxcondition">Esperando ubicación</b></div><div style="text-align:right"><div class="wxmuted">Máx. / Mín.</div><b id="wxmaxmin">--° / --°</b><div style="font-size:34px" id="wxicon">🌤️</div></div></div><div class="wxgrid"><div class="wxcard"><span class="wxmuted">♧ Viento</span><div class="wxval" id="wxwind">-- km/h</div><small class="wxmuted" id="wxdir">--</small></div><div class="wxcard"><span class="wxmuted">◉ Presión</span><div class="wxval" id="wxpressure">-- hPa</div><small class="wxmuted">Atmosférica</small></div><div class="wxcard"><span class="wxmuted">☂ Lluvia</span><div class="wxval" id="wxrain">-- %</div><small class="wxmuted">Probabilidad</small></div></div><div class="wxcard" style="margin:14px 0"><label for="wxspecies" class="wxmuted">Especie para calcular su actividad</label><select id="wxspecies" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:10px;background:#202a35;color:#f3f5f7;border:1px solid #465563"><option value="blackbass">Black bass</option><option value="lucio">Lucio</option><option value="lucioperca">Lucioperca</option><option value="carpa">Carpa</option><option value="barbo">Barbo</option><option value="siluro">Siluro</option><option value="trucha">Trucha</option></select></div><div class="wxactivity"><div class="wxgauge" id="wxgauge"><b id="wxscore">--</b></div><div><div class="eyebrow">Actividad estimada</div><h2 id="wxlevel">Pendiente</h2><div class="wxmuted" id="wxtext">Se calculará al cargar la previsión.</div></div></div><div class="wxalert"><b>✓ Consejo de pesca</b><div id="wxalerttext">Carga tu ubicación para consultar las condiciones.</div></div><div class="section-head"><h3>Previsión para las próximas horas</h3></div><div class="wxhours" id="wxhours"><div class="wxhour">--</div><div class="wxhour">--</div><div class="wxhour">--</div><div class="wxhour">--</div><div class="wxhour">--</div></div><p class="wxmuted" style="font-size:12px;line-height:1.5;margin-top:14px">La actividad es una estimación orientativa basada en temperatura del aire, viento y presión; no garantiza picadas. No mostramos temperatura del agua porque no hay una medición fiable para cada ubicación.</p></section>');
+  content.insertAdjacentHTML("beforeend",'<section class="page" id="weatherPage"><div class="eyebrow">Condiciones para tu próxima jornada</div><h1 class="heading">Tiempo y actividad</h1><p class="sub" id="wxplace">Consulta la meteorología de tu zona.</p><button class="wxbtn" id="wxlocate">⌖ Usar mi ubicación</button><button class="wxbtn alt" id="wxrefresh">↻ Actualizar información</button><p class="wxmuted" id="wxstatus">Pulsa usar mi ubicación para cargar la previsión.</p><div class="wxhero"><div><div class="wxmuted">Previsión actual</div><div class="wxtemp" id="wxtemp">--°C</div><b id="wxcondition">Esperando ubicación</b></div><div style="text-align:right"><div class="wxmuted">Máx. / Mín.</div><b id="wxmaxmin">--° / --°</b><div style="font-size:34px" id="wxicon">🌤️</div></div></div><div class="wxgrid"><div class="wxcard"><span class="wxmuted">♧ Viento</span><div class="wxval" id="wxwind">-- km/h</div><small class="wxmuted" id="wxdir">--</small></div><div class="wxcard"><span class="wxmuted">◉ Presión</span><div class="wxval" id="wxpressure">-- hPa</div><small class="wxmuted">Atmosférica</small></div><div class="wxcard"><span class="wxmuted">♨ Humedad</span><div class="wxval" id="wxhumidity">-- %</div><small class="wxmuted">Relativa</small></div><div class="wxcard"><span class="wxmuted">☂ Lluvia</span><div class="wxval" id="wxrain">-- %</div><small class="wxmuted">Probabilidad</small></div></div><div class="wxcard" style="margin:14px 0"><label for="wxspecies" class="wxmuted">Especie para calcular su actividad</label><select id="wxspecies" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:10px;background:#202a35;color:#f3f5f7;border:1px solid #465563"><option value="blackbass">Black bass</option><option value="lucio">Lucio</option><option value="lucioperca">Lucioperca</option><option value="carpa">Carpa</option><option value="barbo">Barbo</option><option value="siluro">Siluro</option><option value="trucha">Trucha</option></select></div><div class="wxactivity"><div class="wxgauge" id="wxgauge"><b id="wxscore">--</b></div><div><div class="eyebrow">Actividad estimada</div><h2 id="wxlevel">Pendiente</h2><div class="wxmuted" id="wxtext">Se calculará al cargar la previsión.</div></div></div><div class="wxalert"><b>✓ Consejo de pesca</b><div id="wxalerttext">Carga tu ubicación para consultar las condiciones.</div></div><div class="section-head"><h3>Previsión para las próximas horas</h3></div><div class="wxhours" id="wxhours"><div class="wxhour">--</div><div class="wxhour">--</div><div class="wxhour">--</div><div class="wxhour">--</div><div class="wxhour">--</div></div><p class="wxmuted" style="font-size:12px;line-height:1.5;margin-top:14px">La actividad es una estimación orientativa basada en temperatura del aire, viento y presión; no garantiza picadas. No mostramos temperatura del agua porque no hay una medición fiable para cada ubicación.</p><p class="wxmuted" style="font-size:11px;line-height:1.5;margin-top:8px">Datos meteorológicos: <a href="https://www.7timer.info/doc.php" target="_blank" rel="noopener" style="color:#b7ed39">7Timer</a>. Probabilidad de lluvia: <a href="https://www.freeweatherapi.org/" target="_blank" rel="noopener" style="color:#b7ed39">Weather data by freeweatherapi.org</a> · Licencia CC BY 4.0.</p></section>');
   const $=id=>document.getElementById(id);let coords=null;
   function weather(code){if(code===0)return ["Despejado","☀️"];if(code===1||code===2)return ["Parcialmente nuboso","🌤️"];if(code===3)return ["Nublado","☁️"];if(code===45||code===48)return ["Niebla","🌫️"];if(code>=51&&code<=82)return ["Lluvia","🌧️"];if(code>=95)return ["Tormenta","⛈️"];return ["Variable","🌤️"];}
   function compass(deg){return ["N","NE","E","SE","S","SO","O","NO"][Math.round((deg||0)/45)%8];}
@@ -35,82 +35,152 @@
     const thermal=Math.max(0,100-Math.abs(temp-midpoint)/half*58);
     const seasonal=(seasons[species]||[]).includes(month)?100:58;
     const windScore=Math.max(25,100-Math.max(0,wind-8)*4.2);
-    const pressureScore=Math.max(35,100-Math.abs(pressure-1013)*2.1);
-    const score=Math.round(thermal*.48+seasonal*.27+windScore*.15+pressureScore*.10);
+    const hasPressure=pressure!==null&&pressure!==undefined&&Number.isFinite(Number(pressure));
+    const pressureScore=hasPressure?Math.max(35,100-Math.abs(Number(pressure)-1013)*2.1):0;
+    const score=Math.round(hasPressure?thermal*.48+seasonal*.27+windScore*.15+pressureScore*.10:thermal*.53+seasonal*.30+windScore*.17);
     return Math.max(5,Math.min(98,score));
   }
+  function dateKey(date){
+    return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+  }
+  function pointTime(init,timepoint){
+    const value=String(init||"");
+    if(!/^\d{10}$/.test(value))throw new Error("7Timer ha devuelto una fecha no válida.");
+    const base=Date.UTC(Number(value.slice(0,4)),Number(value.slice(4,6))-1,Number(value.slice(6,8)),Number(value.slice(8,10)));
+    return new Date(base+Number(timepoint||0)*3600000);
+  }
+  function humidityPercent(raw){
+    const text=String(raw===undefined||raw===null?"":raw).trim();
+    if(!text)return null;
+    if(text.endsWith("%")){
+      const direct=Number(text.replace("%",""));
+      return Number.isFinite(direct)?Math.max(0,Math.min(100,direct)):null;
+    }
+    const value=Number(text);
+    if(!Number.isFinite(value)||value===-9999)return null;
+    const bands={"-4":[0,5],"-3":[5,10],"-2":[10,15],"-1":[15,20],"0":[20,25],"1":[25,30],"2":[30,35],"3":[35,40],"4":[40,45],"5":[45,50],"6":[50,55],"7":[55,60],"8":[60,65],"9":[65,70],"10":[70,75],"11":[75,80],"12":[80,85],"13":[85,90],"14":[90,95],"15":[95,99],"16":[99,100]};
+    if(Number.isInteger(value)&&bands[String(value)])return (bands[String(value)][0]+bands[String(value)][1])/2;
+    return value>=0&&value<=100?value:null;
+  }
+  function windInfo(point){
+    const wind=point&&point.wind10m?point.wind10m:{};
+    const code=Number(wind.speed);
+    const ranges={1:[0,1],2:[1,12],3:[12,29],4:[29,39],5:[39,62],6:[62,88],7:[88,117],8:[117,132],9:[132,149],10:[149,166],11:[166,183],12:[183,201],13:[201,220]};
+    if(!Number.isFinite(code)||!ranges[code])return {value:null,label:"No disponible"};
+    const low=ranges[code][0],high=ranges[code][1];
+    const midpoint=(low+high)/2;
+    const label=code===1?"Calma · <1 km/h":"Fuerza "+code+" · "+low+"–"+high+" km/h";
+    return {value:midpoint,label:label};
+  }
+  function pressureValue(point){
+    const raw=point.msl_pressure!==undefined?point.msl_pressure:(point.pressure!==undefined?point.pressure:point.mslp);
+    const value=Number(raw);
+    return Number.isFinite(value)&&value>=850&&value<=1100?value:null;
+  }
+  function weatherCode(point){
+    const type=String(point.prec_type||"").toLowerCase(),weatherType=String(point.weather||"").toLowerCase();
+    const lifted=Number(point.lifted_index),cloud=Number(point.cloudcover),humidity=humidityPercent(point.rh2m);
+    if(weatherType.includes("thunder")||weatherType.startsWith("ts")||lifted<=-6)return 95;
+    if(type==="snow"||weatherType.includes("snow"))return 71;
+    if(type==="rain"&&Number(point.prec_amount)>0||weatherType.includes("rain")||weatherType.includes("shower"))return 61;
+    if(weatherType.includes("humid")||humidity!==null&&humidity>=90&&cloud<=6)return 45;
+    if(cloud<=2)return 0;
+    if(cloud<=4)return 1;
+    if(cloud<=6)return 2;
+    return 3;
+  }
+  function precipitationLabel(point){
+    const type=String(point.prec_type||"").toLowerCase(),amount=Number(point.prec_amount);
+    if(type==="none"||!Number.isFinite(amount)||amount===0)return "Sin precipitación";
+    const ranges={1:"0–0,25 mm/h",2:"0,25–1 mm/h",3:"1–4 mm/h",4:"4–10 mm/h",5:"10–16 mm/h",6:"16–30 mm/h",7:"30–50 mm/h",8:"50–75 mm/h",9:"más de 75 mm/h"};
+    const label=ranges[amount]||"Precipitación prevista";
+    return (type==="snow"?"Nieve · ":type==="rain"?"Lluvia · ":"Precipitación · ")+label;
+  }
+  function rainProbability(forecast,targetDate){
+    if(!forecast)return null;
+    const hours=Array.isArray(forecast.hourly)?forecast.hourly:[];
+    let best=null,bestDelta=Infinity;
+    for(const item of hours){
+      const time=new Date(item.time);
+      const probability=Number(item.precipitation_probability);
+      if(!Number.isFinite(time.getTime())||!Number.isFinite(probability))continue;
+      const delta=Math.abs(time.getTime()-targetDate.getTime());
+      if(delta<bestDelta){bestDelta=delta;best=Math.max(0,Math.min(100,probability));}
+    }
+    if(best!==null&&bestDelta<=2*60*60*1000)return best;
+    const days=Array.isArray(forecast.daily)?forecast.daily:[];
+    const key=dateKey(targetDate);
+    const daily=days.find(item=>String(item.date||"")===key);
+    if(daily){
+      const probability=Number(daily.precipitation_prob_max!==undefined?daily.precipitation_prob_max:daily.precipitation_probability_max);
+      if(Number.isFinite(probability))return Math.max(0,Math.min(100,probability));
+    }
+    return null;
+  }
   async function load(lat,lon){
-    $("wxstatus").textContent="Consultando previsión…";
-    const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,precipitation,rain,showers,weather_code,wind_speed_10m,surface_pressure&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&forecast_days=2&timezone=auto";
-    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),18000);
-    let data=null,provider="Open-Meteo",primaryError=null;
-    try{
-      const response=await fetch(url,{cache:"no-store",signal:controller.signal,headers:{"Cache-Control":"no-cache"}});
-      if(!response.ok)throw new Error("HTTP "+response.status);
-      data=await response.json();
-      if(!data.current||!data.hourly||!data.daily)throw new Error("Respuesta incompleta");
-    }catch(error){
-      primaryError=error;
-      provider="MET Norway";
-      try{
-        const fallbackUrl="https://api.met.no/weatherapi/locationforecast/2.0/compact?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon);
-        const fallbackResponse=await fetch(fallbackUrl,{cache:"no-store",signal:controller.signal});
-        if(!fallbackResponse.ok)throw new Error("HTTP "+fallbackResponse.status);
-        const raw=await fallbackResponse.json(),series=raw.properties&&raw.properties.timeseries;
-        if(!Array.isArray(series)||!series.length)throw new Error("Respuesta sin previsión");
-        const now=series[0],details=now.data.instant.details,next=now.data.next_1_hours||now.data.next_6_hours||{};
-        const localOffset=now.time.slice(19)||"Z";
-        const rows=series.slice(0,48).map(item=>{
-          const d=item.data.instant.details,p=item.data.next_1_hours||item.data.next_6_hours||item.data.next_12_hours||{},symbol=p.summary&&p.summary.symbol_code||"";
-          const code=/thunder/.test(symbol)?95:/snow/.test(symbol)?71:/rain|sleet/.test(symbol)?61:/fog/.test(symbol)?45:/cloud/.test(symbol)?3:0;
-          return {time:item.time.slice(0,19),temp:Number(d.air_temperature),prob:Number(p.details&&p.details.probability_of_precipitation||0),mm:Number(p.details&&p.details.precipitation_amount||0),code,wind:Number(d.wind_speed_10m)*3.6,pressure:Number(d.air_pressure_at_sea_level)};
-        });
-        const dayRows=series.filter(item=>item.time.slice(0,10)===now.time.slice(0,10)),temps=dayRows.map(item=>Number(item.data.instant.details.air_temperature));
-        data={current:{time:now.time.slice(0,19),temperature_2m:Number(details.air_temperature),weather_code:0,surface_pressure:Number(details.air_pressure_at_sea_level),wind_speed_10m:Number(details.wind_speed_10m)*3.6,wind_direction_10m:Number(details.wind_from_direction),precipitation:Number(next.details&&next.details.precipitation_amount||0)},hourly:{time:rows.map(x=>x.time),temperature_2m:rows.map(x=>x.temp),precipitation_probability:rows.map(x=>x.prob),precipitation:rows.map(x=>x.mm),weather_code:rows.map(x=>x.code),wind_speed_10m:rows.map(x=>x.wind),surface_pressure:rows.map(x=>x.pressure)},daily:{temperature_2m_max:[Math.max(...temps)],temperature_2m_min:[Math.min(...temps)]}};
-      }catch(fallbackError){
-        provider="wttr.in";
-        try{
-          const wttr=await fetch("https://wttr.in/"+encodeURIComponent(lat+","+lon)+"?format=j1",{cache:"no-store",signal:controller.signal});
-          if(!wttr.ok)throw new Error("HTTP "+wttr.status);
-          const raw=await wttr.json(),c=raw.current_condition&&raw.current_condition[0],day=raw.weather&&raw.weather[0];
-          if(!c||!day||!Array.isArray(day.hourly))throw new Error("Respuesta incompleta");
-          const hours=[];
-          (raw.weather||[]).slice(0,2).forEach(d=>(d.hourly||[]).forEach(h=>{
-            const hh=String(Math.floor(Number(h.time||0)/100)).padStart(2,"0");
-            hours.push({time:d.date+"T"+hh+":00:00",temperature_2m:Number(h.tempC),precipitation_probability:Number(h.chanceofrain||0),precipitation:Number(h.precipMM||0),weather_code:Number(h.weatherCode||0),wind_speed_10m:Number(h.windspeedKmph||0),surface_pressure:Number(h.pressure||c.pressure)});
-          }));
-          const currentTime=new Date(),currentHour=currentTime.getHours(),nearest=hours.reduce((best,item)=>Math.abs(new Date(item.time).getHours()-currentHour)<Math.abs(new Date(best.time).getHours()-currentHour)?item:best,hours[0]);
-          const ordered=hours.sort((x,y)=>new Date(x.time)-new Date(y.time));
-          data={current:{time:currentTime.toISOString(),temperature_2m:Number(c.temp_C),weather_code:Number(c.weatherCode||0),surface_pressure:Number(c.pressure),wind_speed_10m:Number(c.windspeedKmph),wind_direction_10m:Number(c.winddirDegree),precipitation:Number(c.precipMM||0)},hourly:{time:ordered.map(x=>x.time),temperature_2m:ordered.map(x=>x.temperature_2m),precipitation_probability:ordered.map(x=>x.precipitation_probability),precipitation:ordered.map(x=>x.precipitation),weather_code:ordered.map(x=>x.weather_code),wind_speed_10m:ordered.map(x=>x.wind_speed_10m),surface_pressure:ordered.map(x=>x.surface_pressure)},daily:{temperature_2m_max:[Number(day.maxtempC)],temperature_2m_min:[Number(day.mintempC)]}};
-        }catch(lastError){
-          throw new Error("No se pudo conectar con los servicios meteorológicos. Open-Meteo: "+(primaryError&&primaryError.message||"fallo")+"; MET Norway: "+(fallbackError&&fallbackError.message||"fallo")+"; wttr.in: "+(lastError&&lastError.message||"fallo"));
-        }
-      }
-    }finally{clearTimeout(timeout);}
-    const current=data.current;
-    const times=data.hourly.time||[],temperatures=data.hourly.temperature_2m||[],probabilities=data.hourly.precipitation_probability||[],amounts=data.hourly.precipitation||[],codes=data.hourly.weather_code||[];
-    const currentTime=new Date(current.time||Date.now());
-    let hourIndex=times.findIndex(t=>new Date(t).getHours()===currentTime.getHours()&&new Date(t).toDateString()===currentTime.toDateString());
-    if(hourIndex<0)hourIndex=0;
-    const [description,icon]=weather(current.weather_code);
-    const maxTemp=Number(data.daily.temperature_2m_max?.[0]??current.temperature_2m),minTemp=Number(data.daily.temperature_2m_min?.[0]??current.temperature_2m);
-    $("wxstatus").textContent="Actualizado · "+provider+" · "+currentTime.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
-    $("wxtemp").textContent=Math.round(current.temperature_2m)+"°C";$("wxcondition").textContent=description;$("wxicon").textContent=icon;
+    $("wxstatus").textContent="Consultando 7Timer y la probabilidad de lluvia…";
+    const plugins=window.Capacitor&&window.Capacitor.Plugins;
+    const weatherPlugin=plugins&&plugins.WeatherData;
+    if(!weatherPlugin||typeof weatherPlugin.getForecast!=="function"){
+      throw new Error("No se ha podido acceder al servicio meteorológico de My Fisher App. Abre la aplicación instalada y vuelve a intentarlo.");
+    }
+    const response=await weatherPlugin.getForecast({lat:lat,lon:lon});
+    const seven=response&&response.sevenTimer;
+    const rain=response&&response.rainForecast&&response.rainForecast!=="null"?response.rainForecast:null;
+    const series=seven&&Array.isArray(seven.dataseries)?seven.dataseries:[];
+    if(!series.length)throw new Error("7Timer no ha devuelto datos meteorológicos para esta ubicación.");
+    const points=series.map(item=>{
+      const time=pointTime(seven.init,item.timepoint);
+      const wind=windInfo(item);
+      return {
+        time:time,
+        temp:Number(item.temp2m),
+        humidity:humidityPercent(item.rh2m),
+        pressure:pressureValue(item),
+        wind:wind,
+        direction:item.wind10m?item.wind10m.direction:null,
+        code:weatherCode(item),
+        rainLabel:precipitationLabel(item),
+        probability:rainProbability(rain,time)
+      };
+    }).filter(item=>Number.isFinite(item.temp)&&Number.isFinite(item.time.getTime())).sort((a,b)=>a.time-b.time);
+    if(!points.length)throw new Error("7Timer no ha devuelto temperaturas válidas.");
+    const now=new Date();
+    const current=points.reduce((best,item)=>Math.abs(item.time-now)<Math.abs(best.time-now)?item:best,points[0]);
+    const today=points.filter(item=>dateKey(item.time)===dateKey(now));
+    const todayTemps=today.map(item=>item.temp);
+    const maxTemp=todayTemps.length?Math.max(...todayTemps):current.temp;
+    const minTemp=todayTemps.length?Math.min(...todayTemps):current.temp;
+    const [description,icon]=weather(current.code);
+    const direction=Number(current.direction);
+    const directionText=Number.isFinite(direction)?compass(direction):(current.direction?String(current.direction):"Dirección no disponible");
+    $("wxstatus").textContent=rain?"Actualizado · 7Timer + Free Weather API · "+now.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"Actualizado · 7Timer · Probabilidad de lluvia no disponible";
+    $("wxtemp").textContent=Math.round(current.temp)+"°C";
+    $("wxcondition").textContent=description;
+    $("wxicon").textContent=icon;
     $("wxmaxmin").textContent=Math.round(maxTemp)+"° / "+Math.round(minTemp)+"°";
-    const winds=data.hourly.wind_speed_10m||[],cw=Number(current.wind_speed_10m),fallback=winds.find(v=>Number.isFinite(Number(v))&&Number(v)>=0);
-    const windValue=Number.isFinite(cw)&&cw>=0?cw:(fallback!==undefined?Number(fallback):null);
-    $("wxwind").textContent=windValue===null?"Sin datos":Math.round(windValue)+" km/h";$("wxdir").textContent=Number.isFinite(Number(current.wind_direction_10m))?compass(Number(current.wind_direction_10m)):"Dirección no disponible";
-    $("wxpressure").textContent=Math.round(Number(current.surface_pressure||1013))+" hPa";
-    const rainNow=Number(current.precipitation||0),rainChance=Number(probabilities[hourIndex]??0);
-    $("wxrain").textContent=rainChance+" % · "+rainNow.toFixed(1)+" mm";
-    const selected=$("wxspecies").value,points=seasonalActivity(selected,Number(current.temperature_2m),windValue===null?8:windValue,Number(current.surface_pressure||1013),currentTime),level=points>=72?"Alta":points>=48?"Moderada":"Baja";
-    $("wxscore").textContent=points;$("wxgauge").style.setProperty("--score",points+"%");$("wxlevel").textContent=level;
+    $("wxwind").textContent=current.wind.label;
+    $("wxdir").textContent=directionText;
+    $("wxpressure").textContent=current.pressure===null?"No disponible":Math.round(current.pressure)+" hPa";
+    $("wxhumidity").textContent=current.humidity===null?"No disponible":Math.round(current.humidity)+" %";
+    $("wxrain").textContent=current.probability===null?"No disponible":Math.round(current.probability)+" % · "+current.rainLabel;
+    const selected=$("wxspecies").value;
+    const pointsScore=seasonalActivity(selected,current.temp,current.wind.value===null?8:current.wind.value,current.pressure,now);
+    const level=pointsScore>=72?"Alta":pointsScore>=48?"Moderada":"Baja";
+    $("wxscore").textContent=pointsScore;
+    $("wxgauge").style.setProperty("--score",pointsScore+"%");
+    $("wxlevel").textContent=level;
     const names={blackbass:"Black bass",lucio:"Lucio",lucioperca:"Lucioperca",carpa:"Carpa",barbo:"Barbo",siluro:"Siluro",trucha:"Trucha"};
-    $("wxtext").textContent=names[selected]+": estimación orientativa según época del año, temperatura, viento y presión. "+(level==="Alta"?"Época y condiciones relativamente favorables.":level==="Moderada"?"Actividad intermedia; ajusta horario y profundidad.":"Época o condiciones menos favorables.");
+    $("wxtext").textContent=names[selected]+": estimación orientativa según época del año, temperatura, viento"+(current.pressure===null?"":" y presión")+". "+(level==="Alta"?"Época y condiciones relativamente favorables.":level==="Moderada"?"Actividad intermedia; ajusta horario y profundidad.":"Época o condiciones menos favorables.");
     $("wxalerttext").textContent=level==="Alta"?"Para "+names[selected]+", época y condiciones favorables según la estimación.":level==="Moderada"?"Para "+names[selected]+", condiciones intermedias. Revisa la previsión por horas.":"Para "+names[selected]+", época o condiciones menos favorables. Comprueba más tarde.";
-    const upcoming=times.map((time,i)=>({time,temp:temperatures[i],prob:probabilities[i]??0,mm:amounts[i]??0,code:codes[i]??0})).filter(x=>new Date(x.time)>=currentTime).slice(0,6);
-    $("wxhours").innerHTML=upcoming.map(x=>{const date=new Date(x.time),emoji=hourlyIcon(x.code,date,lat,lon);return '<div class="wxhour"><b>'+date.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(Number(x.temp))+'°C</b><small class="wxmuted" style="display:block">'+(Number(x.mm)>=0.1?'Lluvia '+Number(x.mm).toFixed(1)+' mm':Math.round(Number(x.prob))+'% prob.')+'</small></div>';}).join("")||'<div class="wxhour">Sin datos horarios</div>';
-    $("wxplace").textContent="Previsión para tu ubicación";
+    const upcoming=points.filter(item=>item.time>=now).slice(0,6);
+    $("wxhours").innerHTML=upcoming.map(item=>{
+      const emoji=hourlyIcon(item.code,item.time,lat,lon);
+      const rainText=item.probability===null?"Prob. no disponible":Math.round(item.probability)+"% prob.";
+      const detail=item.rainLabel!=="Sin precipitación"?item.rainLabel:rainText;
+      return '<div class="wxhour"><b>'+item.time.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(item.temp)+'°C</b><small class="wxmuted" style="display:block">'+detail+'</small></div>';
+    }).join("")||'<div class="wxhour">Sin datos horarios</div>';
+    $("wxplace").textContent="Previsión para tu ubicación · modelo 7Timer";
   }
   async function locate(){
     $("wxstatus").textContent="Solicitando permiso de ubicación…";
