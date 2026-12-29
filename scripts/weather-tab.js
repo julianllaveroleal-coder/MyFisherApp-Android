@@ -29,10 +29,22 @@
     $("wxhours").innerHTML=data.hourly.time.slice(start,start+5).map((time,index)=>{const n=start+index,[label,emoji]=weather(data.hourly.weather_code[n]);return '<div class="wxhour"><b>'+new Date(time).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+'</b><div style="font-size:23px;margin:6px 0">'+emoji+'</div><b>'+Math.round(data.hourly.temperature_2m[n])+'°C</b><small class="wxmuted">'+(data.hourly.precipitation_probability[n]??0)+'% lluvia</small></div>';}).join("");
     $("wxplace").textContent="Previsión para tu ubicación";
   }
-  function locate(){
-    if(!navigator.geolocation){$("wxstatus").textContent="La ubicación no está disponible en este dispositivo.";return;}
+  async function locate(){
     $("wxstatus").textContent="Solicitando permiso de ubicación…";
-    navigator.geolocation.getCurrentPosition(position=>{coords=[position.coords.latitude,position.coords.longitude];load(coords[0],coords[1]).catch(error=>$("wxstatus").textContent=error.message);},error=>{$("wxstatus").textContent=error.code===1?"Permiso de ubicación denegado. Actívalo en los ajustes del móvil.":"No se pudo obtener la ubicación. Comprueba el GPS e inténtalo de nuevo.";},{enableHighAccuracy:false,timeout:15000,maximumAge:600000});
+    try{
+      const geo=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Geolocation;
+      let position;
+      if(geo){
+        const permission=await geo.requestPermissions();
+        if(permission.location!=="granted"&&permission.coarseLocation!=="granted")throw new Error("Permiso de ubicación denegado. Actívalo en los ajustes del móvil.");
+        position=await geo.getCurrentPosition({enableHighAccuracy:false,timeout:15000});
+      }else{
+        if(!navigator.geolocation)throw new Error("La ubicación no está disponible en este dispositivo.");
+        position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:15000,maximumAge:600000}));
+      }
+      coords=[position.coords.latitude,position.coords.longitude];
+      await load(coords[0],coords[1]);
+    }catch(error){$("wxstatus").textContent=error.message||"No se pudo obtener la ubicación. Comprueba el GPS e inténtalo de nuevo.";}
   }
   $("wxlocate").addEventListener("click",locate);$("wxrefresh").addEventListener("click",()=>coords?load(coords[0],coords[1]).catch(error=>$("wxstatus").textContent=error.message):locate());
   function openWeather(button){
