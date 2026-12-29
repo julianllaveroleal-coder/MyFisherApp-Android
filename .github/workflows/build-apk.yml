@@ -184,6 +184,138 @@ jobs:
               }
           }
           JAVA
+      - name: Add recurring Android fishing notifications
+        run: |
+          mkdir -p android/app/src/main/java/es/myfisher/app
+          cat > android/app/src/main/java/es/myfisher/app/FishingReminderReceiver.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.AlarmManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+
+          public class FishingReminderReceiver extends BroadcastReceiver {
+              public static final String CHANNEL_ID = "fishing_reminders";
+              private static final int REQUEST_CODE = 2402;
+              private static final long TWO_HOURS = 2L * 60L * 60L * 1000L;
+
+              public static void schedule(Context context) {
+                  createChannel(context);
+                  Intent intent = new Intent(context, FishingReminderReceiver.class);
+                  PendingIntent pending = PendingIntent.getBroadcast(
+                      context, REQUEST_CODE, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  if (alarms != null) {
+                      alarms.setInexactRepeating(
+                          AlarmManager.RTC_WAKEUP,
+                          System.currentTimeMillis() + TWO_HOURS,
+                          TWO_HOURS,
+                          pending
+                      );
+                  }
+              }
+
+              private static void createChannel(Context context) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                          CHANNEL_ID, "Recordatorios de pesca", NotificationManager.IMPORTANCE_DEFAULT
+                      );
+                      channel.setDescription("Recordatorios para compartir tus jornadas de pesca.");
+                      NotificationManager manager = context.getSystemService(NotificationManager.class);
+                      if (manager != null) manager.createNotificationChannel(channel);
+                  }
+              }
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  createChannel(context);
+                  Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                      ? new Notification.Builder(context, CHANNEL_ID)
+                      : new Notification.Builder(context);
+                  builder.setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentTitle("My Fisher App")
+                      .setContentText("Hoy hace un gran día para salir de pesca te apuntas, recuerda compartir aqui tu progreso")
+                      .setStyle(new Notification.BigTextStyle().bigText(
+                          "Hoy hace un gran día para salir de pesca te apuntas, recuerda compartir aqui tu progreso"
+                      ))
+                      .setAutoCancel(true);
+                  Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                  if (launch != null) {
+                      PendingIntent content = PendingIntent.getActivity(
+                          context, 2403, launch,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      );
+                      builder.setContentIntent(content);
+                  }
+                  NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (manager != null) manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/FishingReminderBootReceiver.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class FishingReminderBootReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+                      FishingReminderReceiver.schedule(context);
+                  }
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/MainActivity.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import androidx.core.app.ActivityCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ApkUpdaterPlugin.class);
+                  super.onCreate(savedInstanceState);
+                  FishingReminderReceiver.schedule(this);
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      ActivityCompat.requestPermissions(this,
+                          new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2404);
+                  }
+              }
+          }
+          JAVA
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/src/main/AndroidManifest.xml")
+          s=p.read_text(encoding="utf-8")
+          if "android.permission.POST_NOTIFICATIONS" not in s:
+              s=s.replace("<manifest ", '<manifest xmlns:android="http://schemas.android.com/apk/res/android" ', 1) if 'xmlns:android=' not in s else s
+              s=s.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\\n    <application', 1)
+          receiver='''        <receiver android:name=".FishingReminderReceiver" android:enabled="true" android:exported="false" />
+                  <receiver android:name=".FishingReminderBootReceiver" android:enabled="true" android:exported="true">
+                      <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+                  </receiver>
+          '''
+          if "FishingReminderBootReceiver" not in s:
+              s=s.replace("</application>", receiver+"    </application>", 1)
+          p.write_text(s, encoding="utf-8")
+          PY
       - name: Restore original fish launcher icon
         run: |
           python -m pip install --quiet Pillow
