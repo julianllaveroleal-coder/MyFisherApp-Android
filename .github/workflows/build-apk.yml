@@ -190,7 +190,9 @@ jobs:
       - name: Install Capacitor and create Android project
         run: |
           npm install
+          npm install @capacitor/geolocation
           npx cap add android
+          npx cap sync android
 
       - name: Sync Android assets
         run: npx cap sync android
