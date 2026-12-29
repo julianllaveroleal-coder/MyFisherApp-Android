@@ -57,18 +57,19 @@ jobs:
             size=$(identify -format '%wx%h' "$file")
             magick "$ICON" -resize "${size}^" -gravity center -extent "$size" "$file"
           done
-          # Android 8+ uses adaptive-icon XML; point it at the replaced original artwork.
+          # Create a separate foreground resource for Android adaptive launchers.
+          mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26
+          magick "$ICON" -resize '66%x66%' -gravity center -background none -extent 432x432 android/app/src/main/res/drawable-nodpi/ic_launcher_original.png
           for file in android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml; do
-            [ -f "$file" ] || continue
+            [ -f "$file" ] || [ "$(basename "$file")" = "ic_launcher.xml" ] || continue
             cat > "$file" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@android:color/transparent" />
-              <foreground android:drawable="@mipmap/ic_launcher" />
+              <foreground android:drawable="@drawable/ic_launcher_original" />
           </adaptive-icon>
           EOF
           done
-
       - name: Sync Android assets
         run: npx cap sync android
 
