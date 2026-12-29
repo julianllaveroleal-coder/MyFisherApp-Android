@@ -269,7 +269,7 @@ jobs:
               versionName: '1.0.' + process.env.GITHUB_RUN_NUMBER,
               releaseNotes: 'Hay una nueva versión de My Fisher App. Actualiza para disfrutar de las últimas mejoras.',
               apkUrl: 'https://github.com/julianllaveroleal-coder/MyFisherApp-Android/releases/latest/download/MyFisherApp.apk'
-            }, null, 2) + '\\n';
+            }, null, 2) + '\n';
             let sha;
             try {
               const current = await github.rest.repos.getContent({owner: context.repo.owner, repo: context.repo.repo, path});
