@@ -102,11 +102,64 @@ jobs:
             document.addEventListener("visibilitychange", function () { if (!document.hidden) checkForUpdate(); });
           })();
           EOF
+
+          cat > /tmp/push-bridge.js <<'EOF'
+          (function () {
+            const SUPABASE_URL = "https://qoijqsdekxnlqzkcawmt.supabase.co";
+            const SUPABASE_KEY = "sb_publishable_8wODcjaCgBBTN1RpJ8mliw_aC4uyNre";
+            let registeredToken = "";
+            async function getSession() {
+              try {
+                for (let i = 0; i < localStorage.length; i++) {
+                  const value = localStorage.getItem(localStorage.key(i));
+                  if (!value) continue;
+                  const parsed = JSON.parse(value);
+                  const session = parsed && (parsed.currentSession || parsed);
+                  if (session && session.access_token && session.user && session.user.id) return session;
+                }
+              } catch (_) {}
+              return null;
+            }
+            async function registerToken() {
+              try {
+                const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushRegistration;
+                if (!plugin || typeof plugin.getToken !== "function") return;
+                const session = await getSession();
+                if (!session) return;
+                const result = await plugin.getToken();
+                const token = result && result.token;
+                if (!token || token === registeredToken) return;
+                const response = await fetch(SUPABASE_URL + "/rest/v1/device_push_tokens?on_conflict=token", {
+                  method: "POST",
+                  headers: {
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": "Bearer " + session.access_token,
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates,return=minimal"
+                  },
+                  body: JSON.stringify({ user_id: session.user.id, token: token, platform: "android", updated_at: new Date().toISOString() })
+                });
+                if (response.ok) registeredToken = token;
+                else console.warn("No se pudo registrar el token de notificaciones:", response.status);
+              } catch (error) {
+                console.warn("Registro FCM pendiente:", error);
+              }
+            }
+            let attempts = 0;
+            const timer = setInterval(function () {
+              registerToken();
+              attempts++;
+              if (attempts >= 40) clearInterval(timer);
+            }, 3000);
+            document.addEventListener("visibilitychange", function () { if (!document.hidden) registerToken(); });
+          })();
+          EOF
+
           python3 - <<'PY'
           from pathlib import Path
           p=Path("www/index.html")
           s=p.read_text(encoding="utf-8")
-          injection='<script src="./update-config.js"></script><script>\n'+Path("/tmp/update-checker.js").read_text(encoding="utf-8")+'\n</script>'
+          injection='<script src="./update-config.js"></script><script>\n'+Path("/tmp/update-checker.js").read_text(encoding="utf-8")+'\n</script><script>\n'+Path("/tmp/push-bridge.js").read_text(encoding="utf-8")+'\n</script>'
           if "</body>" in s:
               s=s.replace("</body>", injection+"</body>", 1)
           else:
@@ -124,6 +177,46 @@ jobs:
 
       - name: Sync Android assets
         run: npx cap sync android
+
+
+      - name: Configure Firebase Cloud Messaging
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -e
+          test -n "$GOOGLE_SERVICES_JSON" || { echo "Falta el secreto GOOGLE_SERVICES_JSON en GitHub"; exit 1; }
+          mkdir -p android/app
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          cfg=json.loads(Path("android/app/google-services.json").read_text())
+          apps=cfg.get("client", [])
+          if not any(x.get("client_info",{}).get("android_client_info",{}).get("package_name")=="es.myfisher.app" for x in apps):
+              raise SystemExit("google-services.json no contiene el paquete Android es.myfisher.app")
+          root=Path("android/build.gradle")
+          rs=root.read_text()
+          if "com.google.gms.google-services" not in rs:
+              if "buildscript {" in rs and "dependencies {" in rs:
+                  pos=rs.index("dependencies {", rs.index("buildscript {"))+len("dependencies {")
+                  rs=rs[:pos]+"\\n        classpath 'com.google.gms:google-services:4.6.0'"+rs[pos:]
+              else:
+                  rs += "\\nplugins { id 'com.google.gms.google-services' version '4.6.0' apply false }\\n"
+              root.write_text(rs)
+          app=Path("android/app/build.gradle")
+          a=app.read_text()
+          if "com.google.gms.google-services" not in a:
+              if "apply plugin: 'com.android.application'" in a:
+                  a=a.replace("apply plugin: 'com.android.application'", "apply plugin: 'com.android.application'\\napply plugin: 'com.google.gms.google-services'",1)
+              elif "plugins {" in a:
+                  a=a.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services'",1)
+              else:
+                  a += "\\napply plugin: 'com.google.gms.google-services'\\n"
+          if "firebase-messaging" not in a:
+              a += "\\ndependencies {\\n    implementation platform('com.google.firebase:firebase-bom:35.3.0')\\n    implementation 'com.google.firebase:firebase-messaging'\\n}\\n"
+          app.write_text(a)
+          PY
+          rm -f android/app/google-services.json
 
       - name: Add native Android APK downloader
         run: |
@@ -316,6 +409,90 @@ jobs:
               s=s.replace("</application>", receiver+"    </application>", 1)
           p.write_text(s, encoding="utf-8")
           PY
+
+      - name: Add native Firebase Messaging support
+        run: |
+          mkdir -p android/app/src/main/java/es/myfisher/app
+          cat > android/app/src/main/java/es/myfisher/app/PushRegistrationPlugin.java <<'JAVA'
+          package es.myfisher.app;
+
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.google.firebase.messaging.FirebaseMessaging;
+
+          @CapacitorPlugin(name = "PushRegistration")
+          public class PushRegistrationPlugin extends Plugin {
+              @PluginMethod
+              public void getToken(PluginCall call) {
+                  FirebaseMessaging.getInstance().getToken()
+                      .addOnSuccessListener(token -> {
+                          JSObject result = new JSObject();
+                          result.put("token", token);
+                          call.resolve(result);
+                      })
+                      .addOnFailureListener(error -> call.reject("No se pudo obtener el token FCM", error));
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/MyFirebaseMessagingService.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import com.google.firebase.messaging.FirebaseMessagingService;
+          import com.google.firebase.messaging.RemoteMessage;
+
+          public class MyFirebaseMessagingService extends FirebaseMessagingService {
+              private static final String CHANNEL = "fisher_activity";
+              @Override
+              public void onMessageReceived(RemoteMessage message) {
+                  String title = message.getNotification() != null ? message.getNotification().getTitle() : message.getData().get("title");
+                  String body = message.getNotification() != null ? message.getNotification().getBody() : message.getData().get("body");
+                  if (title == null) title = "My Fisher App";
+                  if (body == null) body = "Tienes una nueva notificación.";
+                  NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Actividad de pesca", NotificationManager.IMPORTANCE_DEFAULT));
+                  }
+                  Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+                  PendingIntent pending = launch == null ? null : PendingIntent.getActivity(this, 2501, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  NotificationCompat.Builder notification = new NotificationCompat.Builder(this, CHANNEL)
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentTitle(title)
+                      .setContentText(body)
+                      .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                      .setAutoCancel(true);
+                  if (pending != null) notification.setContentIntent(pending);
+                  manager.notify((int)(System.currentTimeMillis() & 0x7fffffff), notification.build());
+              }
+          }
+          JAVA
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/src/main/java/es/myfisher/app/MainActivity.java")
+          s=p.read_text()
+          if "PushRegistrationPlugin.class" not in s:
+              s=s.replace("registerPlugin(ApkUpdaterPlugin.class);", "registerPlugin(ApkUpdaterPlugin.class);\\n        registerPlugin(PushRegistrationPlugin.class);")
+          p.write_text(s)
+          m=Path("android/app/src/main/AndroidManifest.xml")
+          s=m.read_text()
+          service='''        <service android:name=".MyFirebaseMessagingService" android:exported="false">
+                      <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+                  </service>
+          '''
+          if "MyFirebaseMessagingService" not in s:
+              s=s.replace("</application>", service+"    </application>",1)
+          m.write_text(s)
+          PY
+
       - name: Restore original fish launcher icon
         run: |
           python -m pip install --quiet Pillow
