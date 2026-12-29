@@ -34,9 +34,11 @@ jobs:
         run: |
           npm install
           npx cap add android
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
       - name: Apply original app icon
         run: |
-          ICON="${icon}"
+          ICON="eZXD7AVSY4EH6GmFlwotEaStSjN8jOunvdRQC73VZ2kFXQYPNE131lnfLreiWBZ_yoRk26EdvNs697iGY9nzAEV7i10WSIEcFkKf7u04hmvH_9dKUyvm6QTbaIQf4VtL3vWco1Q0S7cWICIXcRVu9BZnrpbjpbQA_8JbKCUPgdSjK1-rM5MLqkuIvag2w09t.jpeg"
           test -s "$ICON"
           find android/app/src/main/res -type d -name 'mipmap-*' | while read dir; do
             for name in ic_launcher.png ic_launcher_round.png; do
