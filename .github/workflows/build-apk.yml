@@ -62,9 +62,24 @@ jobs:
               message.textContent = info.releaseNotes || ("Ya puedes instalar My Fisher App " + (info.versionName || ""));
               const update = document.createElement("button");
               update.textContent = "Actualizar ahora";
-              update.addEventListener("click", function () {
+              update.addEventListener("click", async function () {
                 const url = info.apkUrl || "https://github.com/julianllaveroleal-coder/MyFisherApp-Android/releases/latest/download/MyFisherApp.apk";
-                window.open(url, "_blank");
+                const nativeUpdater = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApkUpdater;
+                if (nativeUpdater && typeof nativeUpdater.download === "function") {
+                  update.disabled = true;
+                  update.textContent = "Preparando descarga…";
+                  try {
+                    await nativeUpdater.download({ url: url });
+                    update.textContent = "Descarga iniciada";
+                    message.textContent = "Android está descargando la actualización. Cuando termine, pulsa la notificación de descarga para instalarla.";
+                  } catch (error) {
+                    update.disabled = false;
+                    update.textContent = "Reintentar descarga";
+                    message.textContent = "No se pudo iniciar la descarga: " + (error && error.message ? error.message : "error desconocido");
+                  }
+                } else {
+                  window.open(url, "_blank");
+                }
               });
               const later = document.createElement("button");
               later.id = "mfa-update-later";
@@ -110,6 +125,65 @@ jobs:
       - name: Sync Android assets
         run: npx cap sync android
 
+      - name: Add native Android APK downloader
+        run: |
+          mkdir -p android/app/src/main/java/es/myfisher/app
+          cat > android/app/src/main/java/es/myfisher/app/ApkUpdaterPlugin.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.app.DownloadManager;
+          import android.content.Context;
+          import android.net.Uri;
+          import android.os.Environment;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "ApkUpdater")
+          public class ApkUpdaterPlugin extends Plugin {
+              @PluginMethod
+              public void download(PluginCall call) {
+                  String url = call.getString("url");
+                  if (url == null || !url.startsWith("https://")) {
+                      call.reject("URL de descarga no válida");
+                      return;
+                  }
+                  try {
+                      DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                      DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                      request.setTitle("Actualización de My Fisher App");
+                      request.setDescription("Descargando la nueva versión…");
+                      request.setMimeType("application/vnd.android.package-archive");
+                      request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                      request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "MyFisherApp-update.apk");
+                      request.setAllowedOverMetered(true);
+                      request.setAllowedOverRoaming(true);
+                      long id = manager.enqueue(request);
+                      JSObject result = new JSObject();
+                      result.put("downloadId", id);
+                      call.resolve(result);
+                  } catch (Exception e) {
+                      call.reject("No se pudo iniciar la descarga: " + e.getMessage(), e);
+                  }
+              }
+          }
+          JAVA
+          cat > android/app/src/main/java/es/myfisher/app/MainActivity.java <<'JAVA'
+          package es.myfisher.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ApkUpdaterPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
       - name: Restore original fish launcher icon
         run: |
           python -m pip install --quiet Pillow
