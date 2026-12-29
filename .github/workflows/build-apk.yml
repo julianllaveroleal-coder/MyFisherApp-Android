@@ -271,10 +271,10 @@ jobs:
           package es.myfisher.app;
 
           import android.app.DownloadManager;
-          import android.content.Context;
+          import android.content.*;
           import android.net.Uri;
-          import android.os.Environment;
-          import com.getcapacitor.JSObject;
+          import android.os.Build;
+          import android.provider.Settings;
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
@@ -282,30 +282,72 @@ jobs:
 
           @CapacitorPlugin(name = "ApkUpdater")
           public class ApkUpdaterPlugin extends Plugin {
+              private static long activeDownloadId = -1;
+              private static BroadcastReceiver completionReceiver;
+              private static Uri pendingInstallUri;
+
               @PluginMethod
               public void download(PluginCall call) {
                   String url = call.getString("url");
-                  if (url == null || !url.startsWith("https://")) {
-                      call.reject("URL de descarga no válida");
-                      return;
-                  }
+                  if (url == null || !url.startsWith("https://")) { call.reject("URL de descarga no válida"); return; }
                   try {
-                      DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                      DownloadManager manager = (DownloadManager)getContext().getSystemService(Context.DOWNLOAD_SERVICE);
                       DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
                       request.setTitle("Actualización de My Fisher App");
-                      request.setDescription("Descargando la nueva versión…");
+                      request.setDescription("Descargando la actualización…");
                       request.setMimeType("application/vnd.android.package-archive");
                       request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                      request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "MyFisherApp-update-" + System.currentTimeMillis() + ".apk");
+                      request.setDestinationInExternalFilesDir(getContext(), android.os.Environment.DIRECTORY_DOWNLOADS, "MyFisherApp-update.apk");
                       request.setAllowedOverMetered(true);
                       request.setAllowedOverRoaming(true);
-                      long id = manager.enqueue(request);
+                      activeDownloadId = manager.enqueue(request);
+                      registerCompletionReceiver();
                       JSObject result = new JSObject();
-                      result.put("downloadId", id);
+                      result.put("downloadId", activeDownloadId);
                       call.resolve(result);
-                  } catch (Exception e) {
-                      call.reject("No se pudo iniciar la descarga: " + e.getMessage(), e);
+                  } catch (Exception e) { call.reject("No se pudo iniciar la descarga: " + e.getMessage(), e); }
+              }
+
+              private void registerCompletionReceiver() {
+                  if (completionReceiver != null) return;
+                  completionReceiver = new BroadcastReceiver() {
+                      @Override public void onReceive(Context context, Intent intent) {
+                          if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+                          long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                          if (id != activeDownloadId) return;
+                          DownloadManager manager = (DownloadManager)context.getSystemService(Context.DOWNLOAD_SERVICE);
+                          DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+                          try (android.database.Cursor cursor = manager.query(query)) {
+                              if (cursor == null || !cursor.moveToFirst()) return;
+                              int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                              if (status != DownloadManager.STATUS_SUCCESSFUL) return;
+                              pendingInstallUri = manager.getUriForDownloadedFile(id);
+                          }
+                          if (pendingInstallUri != null) launchInstaller(context);
+                      }
+                  };
+                  IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+                  if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(completionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                  else getContext().registerReceiver(completionReceiver, filter);
+              }
+
+              public static void resumePendingInstall(Context context) {
+                  if (pendingInstallUri != null) launchInstaller(context);
+              }
+
+              private static void launchInstaller(Context context) {
+                  if (pendingInstallUri == null) return;
+                  if (Build.VERSION.SDK_INT >= 26 && !context.getPackageManager().canRequestPackageInstalls()) {
+                      Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.getPackageName()));
+                      settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      context.startActivity(settings);
+                      return;
                   }
+                  Intent install = new Intent(Intent.ACTION_VIEW);
+                  install.setDataAndType(pendingInstallUri, "application/vnd.android.package-archive");
+                  install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                  context.startActivity(install);
+                  pendingInstallUri = null;
               }
           }
           JAVA
@@ -316,10 +358,13 @@ jobs:
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
+              @Override public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(ApkUpdaterPlugin.class);
                   super.onCreate(savedInstanceState);
+              }
+              @Override protected void onResume() {
+                  super.onResume();
+                  ApkUpdaterPlugin.resumePendingInstall(this);
               }
           }
           JAVA
@@ -981,6 +1026,8 @@ jobs:
           main.write_text(s,encoding="utf-8")
           manifest=root/"AndroidManifest.xml"
           s=manifest.read_text(encoding="utf-8")
+          if 'android.permission.REQUEST_INSTALL_PACKAGES' not in s:
+              s=s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n    <application', 1)
           if 'android.permission.ACCESS_COARSE_LOCATION' not in s:
               s=s.replace("<application", '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application',1)
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
