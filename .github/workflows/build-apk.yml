@@ -66,6 +66,7 @@ jobs:
           </adaptive-icon>
           EOF
           done
+      - name: Sync Android assets
         run: npx cap sync android
       - name: Build debug APK
         run: |
