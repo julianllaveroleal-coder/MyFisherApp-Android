@@ -85,6 +85,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           BUILD_NUMBER: ${{ github.run_number }}
+          KEYSTORE_FILE: ${{ runner.temp }}/myfisher-upload.jks
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64"
           test -n "$ANDROID_KEYSTORE_PASSWORD"
@@ -95,8 +96,8 @@ jobs:
           import os, re
           path = "android/app/build.gradle"
           s = open(path, encoding="utf-8").read()
-          s = re.sub(r'versionCode\\s+\\d+', 'versionCode ' + os.environ['BUILD_NUMBER'], s, count=1)
-          s = re.sub(r'versionName\\s+"[^"]+"', 'versionName "1.0.' + os.environ['BUILD_NUMBER'] + '"', s, count=1)
+          s = re.sub(r'versionCode\s+\d+', 'versionCode ' + os.environ['BUILD_NUMBER'], s, count=1)
+          s = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.' + os.environ['BUILD_NUMBER'] + '"', s, count=1)
           signing = '''
               signingConfigs {
                   release {
@@ -111,12 +112,9 @@ jobs:
           marker = 'buildTypes {'
           if marker not in s:
               raise SystemExit("No se encontró buildTypes en build.gradle")
-          s = s.replace(marker, marker + '\\n        release {\\n            signingConfig signingConfigs.release\\n        }', 1)
+          s = s.replace(marker, marker + '\n        release {\n            signingConfig signingConfigs.release\n        }', 1)
           open(path, 'w', encoding='utf-8').write(s)
           PY
-        env:
-          KEYSTORE_FILE: ${{ runner.temp }}/myfisher-upload.jks
-
       - name: Build signed release APK
         working-directory: android
         run: |
