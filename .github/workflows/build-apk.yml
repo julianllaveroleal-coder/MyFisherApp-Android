@@ -37,9 +37,9 @@ jobs:
           mkdir -p www
           curl --fail --location --retry 3 --retry-delay 2 https://fishrankpwainstalable.vercel.app/ --output www/index.html
           test -s www/index.html
-          cat > www/update-config.js <<'EOF'
-          window.MY_FISHER_APP_VERSION_CODE = ${process.env.GITHUB_RUN_NUMBER};
-          window.MY_FISHER_APP_VERSION_NAME = "1.0.${process.env.GITHUB_RUN_NUMBER}";
+          cat > www/update-config.js <<EOF
+          window.MY_FISHER_APP_VERSION_CODE = ${GITHUB_RUN_NUMBER};
+          window.MY_FISHER_APP_VERSION_NAME = "1.0.${GITHUB_RUN_NUMBER}";
           EOF
           cat > /tmp/update-checker.js <<'EOF'
           (function () {
